@@ -23,6 +23,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     match app.tab {
         Tab::Links => draw_links(f, app, body),
         Tab::Profiles => draw_profiles(f, app, body),
+        Tab::Commands => draw_commands(f, app, body),
     }
     draw_footer(f, app, footer);
     if let Some(p) = &app.confirm {
@@ -45,13 +46,9 @@ fn pane(title: String, focused: bool) -> Block<'static> {
 
 fn draw_header(f: &mut Frame, app: &App, area: Rect) {
     let [tabs, info] = Layout::horizontal([Constraint::Min(0), Constraint::Length(40)]).areas(area);
-    let selected = match app.tab {
-        Tab::Links => 0,
-        Tab::Profiles => 1,
-    };
     f.render_widget(
-        Tabs::new(["1 Links", "2 Profiles"])
-            .select(selected)
+        Tabs::new(["1 Links", "2 Profiles", "3 Commands"])
+            .select(app.tab.index())
             .highlight_style(Style::new().green().bold()),
         tabs,
     );
@@ -193,6 +190,68 @@ fn draw_profiles(f: &mut Frame, app: &mut App, area: Rect) {
     f.render_stateful_widget(table, right, &mut app.origin_state);
 }
 
+fn draw_commands(f: &mut Frame, app: &mut App, area: Rect) {
+    let marked = |g: &str, p: &str| app.marked.iter().any(|(mg, mp)| mg == g && mp == p);
+    let rows = app.commands.iter().map(|c| {
+        let install_group = c.kind == "install" && !c.name.is_empty();
+        let (kind, name, style) = match &c.pkg {
+            Some(p) => {
+                let mark = if marked(&c.name, p) { "[x]" } else { "[ ]" };
+                (String::new(), format!("    {mark} {p}"), Style::new())
+            }
+            None if c.name.is_empty() => (c.kind.clone(), "(all)".into(), Style::new().bold()),
+            None if install_group => {
+                let arrow = if app.expanded.contains(&c.name) {
+                    "▾"
+                } else {
+                    "▸"
+                };
+                let n = app.marked.iter().filter(|(g, _)| *g == c.name).count();
+                let count = if n > 0 {
+                    format!(" ({n} marked)")
+                } else {
+                    String::new()
+                };
+                (
+                    c.kind.clone(),
+                    format!("{arrow} {}{count}", c.name),
+                    Style::new(),
+                )
+            }
+            None => (c.kind.clone(), format!("  {}", c.name), Style::new()),
+        };
+        let detail = if c.pkg.is_some() {
+            String::new()
+        } else {
+            c.detail.join(" · ")
+        };
+        Row::new(vec![
+            Cell::from(kind).style(Style::new().cyan()),
+            Cell::from(name).style(style),
+            Cell::from(detail).style(Style::new().dark_gray()),
+        ])
+    });
+    let table = Table::new(
+        rows,
+        [
+            Constraint::Length(9),
+            Constraint::Length(30),
+            Constraint::Min(0),
+        ],
+    )
+    .header(Row::new(["command", "entry", "runs"]).style(Style::new().bold().underlined()))
+    .block(Block::bordered().title(format!(
+        " Commands (tools.toml of the active profile){} ",
+        if app.marked.is_empty() {
+            String::new()
+        } else {
+            format!(" · {} marked (i: install)", app.marked.len())
+        }
+    )))
+    .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED));
+    f.render_stateful_widget(table, area, &mut app.command_state);
+}
+
 fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
     let line = if !app.message.is_empty() {
         Line::from(app.message.clone().yellow())
@@ -204,10 +263,13 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
             Tab::Profiles => {
                 "h/l pane · j/k gg/G move · K full row · t file · Enter use · r reload"
             }
+            Tab::Commands => {
+                "j/k move · l/h packages · Space mark · i install marked · Enter run · n dry run · K details"
+            }
         };
         Line::from(vec![
             keys.dark_gray(),
-            "  ·  Tab/1/2 tabs · q quit".dark_gray(),
+            "  ·  Tab/1-3 tabs · q quit".dark_gray(),
         ])
     };
     f.render_widget(Paragraph::new(line), area);
@@ -254,6 +316,10 @@ fn draw_confirm(f: &mut Frame, app: &App, pending: &Pending) {
         Pending::UseProfile(name) => format!(
             "Use profile `{}` on this machine?",
             name.as_deref().unwrap_or("(core only)")
+        ),
+        Pending::Run(c) => format!(
+            "Run `dot {}`?\nThe TUI is suspended while it runs.",
+            c.args.join(" ")
         ),
     };
     let area = centered(f.area(), 60, 6);

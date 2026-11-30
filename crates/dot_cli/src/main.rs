@@ -144,6 +144,9 @@ enum Cmd {
         /// Only these groups (comma separated names).
         #[arg(long, value_delimiter = ',')]
         only: Vec<String>,
+        /// Only these packages of the selected groups: `name` or `group:name` (comma separated).
+        #[arg(long, short, value_delimiter = ',')]
+        package: Vec<String>,
         /// Skip these groups (comma separated names).
         #[arg(long, value_delimiter = ',')]
         skip: Vec<String>,
@@ -458,6 +461,7 @@ fn main() -> Result<()> {
         }
         Cmd::Install {
             only,
+            package,
             skip,
             dry_run,
         } => {
@@ -469,6 +473,7 @@ fn main() -> Result<()> {
                     skip,
                     dry_run,
                 },
+                &package,
             )?;
         }
         Cmd::Schema => {

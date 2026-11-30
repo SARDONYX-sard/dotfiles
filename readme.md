@@ -93,10 +93,10 @@ Generated -> `~/.local/state/dot/` (shell scripts, deploy history, backups). Nev
 | `deploy -n`                                                       | plan: `ok` `create` `relink` `CONFLICT` + unmanaged links                                |
 | `deploy [--force] [--prune]`                                      | apply + write `restore.ps1`/`restore.sh`                                                 |
 | `rollback [-n]`                                                   | undo last deploy                                                                         |
-| `tui`                                                             | Links (deploy/rollback) · Profiles (where each value comes from); vim keys, `K` full row |
+| `tui`                                                             | Links (deploy/rollback) · Profiles (where each value comes from) · Commands (install/upgrade/clean/gen; `l` packages, Space mark, `i` install marked, `n` dry run); vim keys, `K` full row |
 | `link <src> <dst> [-f] [-n]`                                      | `ln -s` for every OS (`~`/`{appdata}` ok); undoable                                      |
 | `gen`                                                             | `shared.toml` -> shell scripts (re-run after tool install/remove)                        |
-| `install` / `upgrade` / `clean` `[-n] [--only a,b] [--skip a,b]`  | `tools.toml`                                                                             |
+| `install` / `upgrade` / `clean` `[-n] [--only a,b] [--skip a,b]`  | `tools.toml`; `install -p pkg,group:pkg` = only those packages; installs scoop/brew if missing |
 | `prompt`                                                          | Kali-style prompt (called by shells)                                                     |
 | `reveal [path\|cmd]`                                              | select in file manager (`iio` `ii` `start`)                                              |
 | `which <cmd> [-a]`                                                | PATH lookup, scoop shim -> real exe                                                      |

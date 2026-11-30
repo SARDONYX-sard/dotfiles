@@ -6,6 +6,7 @@ use anyhow::Result;
 use dot_core::apply::{self, Options};
 use dot_core::config::{self, Origin};
 use dot_core::profile::{self, Layers};
+use dot_core::tools::{Task, Tools};
 use dot_core::{Manifest, Plan, PlanEntry};
 use ratatui::widgets::{ListState, TableState};
 
@@ -13,6 +14,36 @@ use ratatui::widgets::{ListState, TableState};
 pub enum Tab {
     Links,
     Profiles,
+    Commands,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 3] = [Tab::Links, Tab::Profiles, Tab::Commands];
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|t| *t == self).unwrap_or(0)
+    }
+
+    /// Next (`delta = 1`) / previous (`-1`) tab, wrapping.
+    pub fn cycle(self, delta: isize) -> Tab {
+        let n = Self::ALL.len() as isize;
+        Self::ALL[(self.index() as isize + delta).rem_euclid(n) as usize]
+    }
+}
+
+/// A row of the Commands tab: a `dot` subcommand run outside the TUI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandItem {
+    /// `install`, `upgrade`, `clean`, `gen`
+    pub kind: String,
+    /// Group / entry name; empty = the whole command.
+    pub name: String,
+    /// One package of an expanded `install` group (`name` = the group).
+    pub pkg: Option<String>,
+    /// Arguments after `dot` (without `--dry-run`).
+    pub args: Vec<String>,
+    /// What it does (packages, command lines).
+    pub detail: Vec<String>,
 }
 
 /// Config files shown in the Profiles tab (relative to each layer root).
@@ -46,6 +77,7 @@ pub enum Pending {
     Deploy { force: bool },
     Rollback,
     UseProfile(Option<String>),
+    Run(CommandItem),
 }
 
 pub struct App {
@@ -64,6 +96,15 @@ pub struct App {
     pub chain: Vec<String>,
     pub origins: Vec<Origin>,
     pub origin_state: TableState,
+
+    pub commands: Vec<CommandItem>,
+    pub command_state: TableState,
+    /// Install groups whose packages are listed (`l` / `h`).
+    pub expanded: Vec<String>,
+    /// Packages marked with Space: `(group, package entry)`; `i` installs them.
+    pub marked: Vec<(String, String)>,
+    /// `dot` arguments to run with the terminal handed back (taken by the run loop).
+    pub exec: Option<Vec<String>>,
 
     pub confirm: Option<Pending>,
     pub focus: Pane,
@@ -90,6 +131,11 @@ impl App {
             chain: Vec::new(),
             origins: Vec::new(),
             origin_state: TableState::default(),
+            commands: Vec::new(),
+            command_state: TableState::default(),
+            expanded: Vec::new(),
+            marked: Vec::new(),
+            exec: None,
             confirm: None,
             focus: Pane::List,
             pending_g: false,
@@ -103,7 +149,11 @@ impl App {
 
     /// Reload everything; errors go to the message line.
     pub fn refresh(&mut self) {
-        if let Err(e) = self.refresh_links().and_then(|()| self.refresh_profiles()) {
+        if let Err(e) = self
+            .refresh_links()
+            .and_then(|()| self.refresh_profiles())
+            .and_then(|()| self.refresh_commands())
+        {
             self.message = format!("error: {e:#}");
         }
     }
@@ -168,6 +218,202 @@ impl App {
         Ok(())
     }
 
+    /// `dot gen` + `[install.*]` / `[upgrade]` / `[clean]` of tools.toml (active profile).
+    pub fn refresh_commands(&mut self) -> Result<()> {
+        let tools = Tools::load(&self.layers(self.active.as_deref())?)?;
+        let mut items = vec![CommandItem {
+            kind: "gen".into(),
+            name: String::new(),
+            pkg: None,
+            args: vec!["gen".into()],
+            detail: vec!["generate shell init scripts from shell/shared.toml".into()],
+        }];
+
+        let expanded = &self.expanded;
+        // `packages`: rows listed under the entry when it is expanded.
+        let mut section = |kind: &str, entries: Vec<(String, Vec<String>, Vec<String>)>| {
+            let all = entries.iter().map(|(n, ..)| n.as_str()).collect::<Vec<_>>();
+            items.push(CommandItem {
+                kind: kind.into(),
+                name: String::new(),
+                pkg: None,
+                args: vec![kind.into()],
+                detail: vec![format!("all: {}", all.join(", "))],
+            });
+            for (name, detail, packages) in entries {
+                items.push(CommandItem {
+                    kind: kind.into(),
+                    pkg: None,
+                    args: vec![kind.into(), "--only".into(), name.clone()],
+                    name: name.clone(),
+                    detail,
+                });
+                if !expanded.contains(&name) {
+                    continue;
+                }
+                for p in packages {
+                    items.push(CommandItem {
+                        kind: kind.into(),
+                        name: name.clone(),
+                        args: install_args(&[(name.clone(), p.clone())]),
+                        detail: vec![p.clone()],
+                        pkg: Some(p),
+                    });
+                }
+            }
+        };
+        section(
+            "install",
+            tools
+                .install
+                .iter()
+                .map(|(n, g)| {
+                    let how = match (&g.cmd, g.via) {
+                        (Some(c), _) => c.clone(),
+                        (None, Some(v)) => format!("{v:?}").to_lowercase(),
+                        (None, None) => "?".into(),
+                    };
+                    (
+                        n.clone(),
+                        vec![format!("{how}: {}", g.packages.join(" "))],
+                        g.packages.clone(),
+                    )
+                })
+                .collect(),
+        );
+        let task_detail = |t: &Task| {
+            let mut d: Vec<String> = t.cmds().iter().map(|c| format!("$ {c}")).collect();
+            d.extend(t.paths().iter().map(|p| format!("rm -r {p}")));
+            d
+        };
+        section(
+            "upgrade",
+            tools
+                .upgrade
+                .iter()
+                .map(|(n, t)| (n.clone(), task_detail(t), Vec::new()))
+                .collect(),
+        );
+        section(
+            "clean",
+            tools
+                .clean
+                .iter()
+                .map(|(n, t)| (n.clone(), task_detail(t), Vec::new()))
+                .collect(),
+        );
+        // Drop marks of packages no longer in tools.toml.
+        self.marked.retain(|(g, p)| {
+            tools
+                .install
+                .get(g)
+                .is_some_and(|grp| grp.packages.contains(p))
+        });
+        self.commands = items;
+        clamp(&mut self.command_state, self.commands.len());
+        Ok(())
+    }
+
+    pub fn selected_command(&self) -> Option<&CommandItem> {
+        self.command_state
+            .selected()
+            .and_then(|i| self.commands.get(i))
+    }
+
+    /// Install group of the selected row (the group row or one of its packages).
+    fn selected_install_group(&self) -> Option<String> {
+        self.selected_command()
+            .filter(|c| c.kind == "install" && !c.name.is_empty())
+            .map(|c| c.name.clone())
+    }
+
+    /// `l`: list the packages of the selected install group.
+    pub fn expand(&mut self) {
+        let Some(group) = self.selected_install_group() else {
+            return;
+        };
+        if !self.expanded.contains(&group) {
+            self.expanded.push(group);
+            self.reload_commands();
+        }
+    }
+
+    /// `h`: hide the packages again; the selection moves to the group row.
+    pub fn collapse(&mut self) {
+        let Some(group) = self.selected_install_group() else {
+            return;
+        };
+        self.expanded.retain(|g| *g != group);
+        self.reload_commands();
+        let row = self
+            .commands
+            .iter()
+            .position(|c| c.kind == "install" && c.name == group && c.pkg.is_none());
+        self.command_state.select(row);
+    }
+
+    /// Space: mark/unmark a package, or every package of a group row.
+    pub fn toggle_mark(&mut self) {
+        let Some(c) = self.selected_command().cloned() else {
+            return;
+        };
+        if c.kind != "install" || c.name.is_empty() {
+            self.message = "Space marks install groups / packages".into();
+            return;
+        }
+        let entries: Vec<(String, String)> = match &c.pkg {
+            Some(p) => vec![(c.name.clone(), p.clone())],
+            None => self.group_packages(&c.name),
+        };
+        if entries.iter().all(|e| self.marked.contains(e)) {
+            self.marked.retain(|e| !entries.contains(e));
+        } else {
+            for e in entries {
+                if !self.marked.contains(&e) {
+                    self.marked.push(e);
+                }
+            }
+        }
+        self.move_by(1);
+    }
+
+    fn group_packages(&self, group: &str) -> Vec<(String, String)> {
+        let Ok(tools) = self
+            .layers(self.active.as_deref())
+            .and_then(|l| Tools::load(&l))
+        else {
+            return Vec::new();
+        };
+        tools.install.get(group).map_or_else(Vec::new, |g| {
+            g.packages
+                .iter()
+                .map(|p| (group.to_string(), p.clone()))
+                .collect()
+        })
+    }
+
+    /// `i`: confirm installing the marked packages.
+    pub fn install_marked(&mut self) {
+        if self.marked.is_empty() {
+            self.message = "nothing marked: Space on a package or group (l lists packages)".into();
+            return;
+        }
+        let names: Vec<&str> = self.marked.iter().map(|(_, p)| p.as_str()).collect();
+        self.confirm = Some(Pending::Run(CommandItem {
+            kind: "install".into(),
+            name: MARKED.into(),
+            pkg: None,
+            args: install_args(&self.marked),
+            detail: vec![names.join(" ")],
+        }));
+    }
+
+    fn reload_commands(&mut self) {
+        if let Err(e) = self.refresh_commands() {
+            self.message = format!("error: {e:#}");
+        }
+    }
+
     /// Number of links a deploy would change.
     pub fn pending_changes(&self) -> usize {
         self.links
@@ -181,6 +427,13 @@ impl App {
             Pending::Deploy { force } => self.deploy(force),
             Pending::Rollback => self.rollback(),
             Pending::UseProfile(name) => self.use_profile(name),
+            Pending::Run(item) => {
+                if item.name == MARKED {
+                    self.marked.clear();
+                }
+                self.exec = Some(item.args);
+                Ok(())
+            }
         };
         if let Err(e) = result {
             self.message = format!("error: {e:#}");
@@ -216,7 +469,8 @@ impl App {
             None => "profile cleared (core only) — run `dot gen`, then deploy (d)".into(),
         };
         self.active = name;
-        self.refresh_links()
+        self.refresh_links()?;
+        self.refresh_commands()
     }
 
     pub fn next_file(&mut self) {
@@ -241,6 +495,7 @@ impl App {
             (Tab::Profiles, Pane::Values) => {
                 step_table(&mut self.origin_state, self.origins.len(), delta)
             }
+            (Tab::Commands, _) => step_table(&mut self.command_state, self.commands.len(), delta),
         }
     }
 
@@ -307,11 +562,39 @@ impl App {
                         format!("from:  {}/{}", o.layer, FILES[self.file]),
                     ],
                 }),
+            (Tab::Commands, _) => self.selected_command().map(|c| Hover {
+                title: format!("dot {}", c.args.join(" ")),
+                lines: c.detail.clone(),
+            }),
         };
         if self.hover.is_none() {
             self.message = "nothing selected".into();
         }
     }
+}
+
+/// `name` of the `CommandItem` that installs the marked packages.
+pub const MARKED: &str = "(marked)";
+
+/// `dot install --only <groups> --package <group:name,...>` for `(group, entry)` pairs.
+fn install_args(pkgs: &[(String, String)]) -> Vec<String> {
+    let mut groups: Vec<&str> = Vec::new();
+    for (g, _) in pkgs {
+        if !groups.contains(&g.as_str()) {
+            groups.push(g);
+        }
+    }
+    let specs: Vec<String> = pkgs
+        .iter()
+        .map(|(g, p)| format!("{g}:{}", p.split_whitespace().next().unwrap_or(p)))
+        .collect();
+    vec![
+        "install".into(),
+        "--only".into(),
+        groups.join(","),
+        "--package".into(),
+        specs.join(","),
+    ]
 }
 
 pub fn step_table(state: &mut TableState, len: usize, delta: isize) {

@@ -1,9 +1,11 @@
-//! `dot tui`: Links (state / deploy / rollback) and Profiles (switch / where each
-//! setting comes from). Rendering is in `ui`, state and actions in `app`.
+//! `dot tui`: Links (state / deploy / rollback), Profiles (switch / where each
+//! setting comes from) and Commands (install / upgrade / clean / gen, run with
+//! the terminal handed back). Rendering is in `ui`, state and actions in `app`.
 
 mod app;
 mod ui;
 
+use std::io::Write as _;
 use std::path::Path;
 
 use anyhow::Result;
@@ -11,6 +13,26 @@ use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
 
 pub use app::App;
 use app::{Pane, Pending, Tab};
+
+/// Run `dot <args>` with the normal terminal (TUI suspended), then wait for Enter.
+fn exec_dot(app: &App, args: &[String]) -> Result<String> {
+    let exe = std::env::current_exe()?;
+    let mut cmd = std::process::Command::new(exe);
+    cmd.arg("--root").arg(&app.root);
+    cmd.arg("--profile")
+        .arg(app.active.as_deref().unwrap_or(""));
+    cmd.args(args);
+    println!("\x1b[36m$ dot {}\x1b[0m", args.join(" "));
+    let result = match cmd.status() {
+        Ok(s) if s.success() => format!("`dot {}`: done", args.join(" ")),
+        Ok(s) => format!("`dot {}`: failed ({s})", args.join(" ")),
+        Err(e) => format!("`dot {}`: {e}", args.join(" ")),
+    };
+    print!("\n{result}. Press Enter to return to the TUI...");
+    std::io::stdout().flush()?;
+    std::io::stdin().read_line(&mut String::new())?;
+    Ok(result)
+}
 
 /// Run the TUI until `q`. `root` is the repo root; `active` the active profile.
 pub fn run(root: &Path, active: Option<String>) -> Result<()> {
@@ -23,6 +45,13 @@ pub fn run(root: &Path, active: Option<String>) -> Result<()> {
                 && key.kind == KeyEventKind::Press
             {
                 handle_key(&mut app, key.code);
+            }
+            if let Some(args) = app.exec.take() {
+                ratatui::restore();
+                let msg = exec_dot(&app, &args);
+                terminal = ratatui::init();
+                app.refresh();
+                app.message = msg?;
             }
         }
         Ok(())
@@ -59,15 +88,11 @@ pub fn handle_key(app: &mut App, code: KeyCode) {
 
     match code {
         KeyCode::Char('q') | KeyCode::Esc => app.quit = true,
-        KeyCode::Tab | KeyCode::BackTab => {
-            app.tab = if app.tab == Tab::Links {
-                Tab::Profiles
-            } else {
-                Tab::Links
-            };
-        }
+        KeyCode::Tab => app.tab = app.tab.cycle(1),
+        KeyCode::BackTab => app.tab = app.tab.cycle(-1),
         KeyCode::Char('1') => app.tab = Tab::Links,
         KeyCode::Char('2') => app.tab = Tab::Profiles,
+        KeyCode::Char('3') => app.tab = Tab::Commands,
         KeyCode::Char('r') => {
             app.refresh();
             if app.message.is_empty() {
@@ -84,6 +109,7 @@ pub fn handle_key(app: &mut App, code: KeyCode) {
         _ => match app.tab {
             Tab::Links => links_key(app, code),
             Tab::Profiles => profiles_key(app, code),
+            Tab::Commands => commands_key(app, code),
         },
     }
 }
@@ -113,6 +139,29 @@ fn profiles_key(app: &mut App, code: KeyCode) {
                     app.confirm = Some(Pending::UseProfile(p.name.clone()));
                 }
             }
+        }
+        _ => {}
+    }
+}
+
+fn commands_key(app: &mut App, code: KeyCode) {
+    match code {
+        KeyCode::Char('l') | KeyCode::Right => return app.expand(),
+        KeyCode::Char('h') | KeyCode::Left => return app.collapse(),
+        KeyCode::Char(' ') => return app.toggle_mark(),
+        KeyCode::Char('i') => return app.install_marked(),
+        _ => {}
+    }
+    let Some(item) = app.selected_command().cloned() else {
+        return;
+    };
+    match code {
+        KeyCode::Enter => app.confirm = Some(Pending::Run(item)),
+        // Dry run: harmless, no confirmation.
+        KeyCode::Char('n') => {
+            let mut args = item.args;
+            args.push("--dry-run".into());
+            app.exec = Some(args);
         }
         _ => {}
     }
@@ -184,6 +233,96 @@ mod tests {
 
         handle_key(&mut app, KeyCode::Char('q'));
         assert!(app.quit);
+    }
+
+    #[test]
+    fn commands_tab_runs_after_confirmation() {
+        let mut app = App::new(&repo_root(), Some("sardonyx".into()));
+        handle_key(&mut app, KeyCode::Char('3'));
+        let text = screen(&mut app);
+        assert!(
+            text.contains("3 Commands") && text.contains("upgrade"),
+            "{text}"
+        );
+        assert!(
+            app.commands
+                .iter()
+                .any(|c| c.args == ["install", "--only", "cli"])
+        );
+
+        // Tab cycles back to Links.
+        handle_key(&mut app, KeyCode::Tab);
+        assert_eq!(app.tab, Tab::Links);
+        handle_key(&mut app, KeyCode::BackTab);
+        assert_eq!(app.tab, Tab::Commands);
+
+        // `n`: dry run without confirmation.
+        handle_key(&mut app, KeyCode::Char('n'));
+        assert_eq!(
+            app.exec.take(),
+            Some(vec!["gen".into(), "--dry-run".into()])
+        );
+
+        // Enter: confirm first; `n` cancels, `y` queues the command.
+        handle_key(&mut app, KeyCode::Char('j'));
+        handle_key(&mut app, KeyCode::Enter);
+        assert!(screen(&mut app).contains("Confirm"));
+        handle_key(&mut app, KeyCode::Char('n'));
+        assert!(app.exec.is_none());
+        handle_key(&mut app, KeyCode::Enter);
+        handle_key(&mut app, KeyCode::Char('y'));
+        assert_eq!(app.exec.take(), Some(vec!["install".into()]));
+
+        handle_key(&mut app, KeyCode::Char('K'));
+        assert!(app.hover.as_ref().is_some_and(|h| h.title == "dot install"));
+    }
+
+    #[test]
+    fn install_single_and_marked_packages() {
+        let mut app = App::new(&repo_root(), Some("sardonyx".into()));
+        handle_key(&mut app, KeyCode::Char('3'));
+        let cli = app
+            .commands
+            .iter()
+            .position(|c| c.args == ["install", "--only", "cli"])
+            .unwrap();
+        app.command_state.select(Some(cli));
+
+        // `l` lists the packages; Enter on one installs only that package.
+        handle_key(&mut app, KeyCode::Char('l'));
+        let first = app.commands[cli + 1].clone();
+        assert_eq!(first.pkg.as_deref(), Some("7zip"));
+        handle_key(&mut app, KeyCode::Char('j'));
+        handle_key(&mut app, KeyCode::Enter);
+        handle_key(&mut app, KeyCode::Char('y'));
+        assert_eq!(
+            app.exec.take().unwrap(),
+            ["install", "--only", "cli", "--package", "cli:7zip"]
+        );
+
+        // Space marks (and moves down); `i` installs the marked ones.
+        handle_key(&mut app, KeyCode::Char(' '));
+        handle_key(&mut app, KeyCode::Char(' '));
+        assert!(screen(&mut app).contains("[x]"));
+        handle_key(&mut app, KeyCode::Char('i'));
+        handle_key(&mut app, KeyCode::Char('y'));
+        assert_eq!(
+            app.exec.take().unwrap(),
+            [
+                "install",
+                "--only",
+                "cli",
+                "--package",
+                "cli:7zip,cli:aria2"
+            ]
+        );
+        assert!(app.marked.is_empty(), "cleared after running");
+
+        // `h` on a package collapses its group and selects the group row.
+        app.command_state.select(Some(cli + 2));
+        handle_key(&mut app, KeyCode::Char('h'));
+        assert_eq!(app.command_state.selected(), Some(cli));
+        assert!(app.commands.iter().all(|c| c.pkg.is_none()));
     }
 
     #[test]

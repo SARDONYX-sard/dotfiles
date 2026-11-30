@@ -3,6 +3,9 @@
 //! Each group becomes a task for the shared runner (`cmd::tasks`): skipped when
 //! its package manager is missing, run in file order. Package managers skip
 //! already-installed packages themselves, so re-running is safe.
+//!
+//! scoop / Homebrew are not installed by default: when a selected group needs
+//! one that is missing, it is installed first (official installer).
 
 use anyhow::{Result, bail};
 use dot_core::tools::{Cmds, Task, ToolGroup, Via};
@@ -60,7 +63,7 @@ fn is_elevated() -> bool {
 }
 
 /// `None` when there is nothing left to do (e.g. all buckets already added).
-fn to_task(name: &str, g: &ToolGroup) -> Result<Option<Task>> {
+fn to_task(name: &str, g: &ToolGroup, packages: &[&String]) -> Result<Option<Task>> {
     let (cmd, each) = match (&g.cmd, g.via) {
         (Some(c), _) => (c.clone(), g.each),
         (None, Some(v)) => {
@@ -75,12 +78,13 @@ fn to_task(name: &str, g: &ToolGroup) -> Result<Option<Task>> {
     }
     // `scoop bucket add` fails (exit 2) for buckets that already exist.
     let packages: Vec<&String> = if g.cmd.is_none() && g.via == Some(Via::ScoopBucket) {
-        g.packages
+        packages
             .iter()
+            .copied()
             .filter(|p| !scoop_bucket_exists(p))
             .collect()
     } else {
-        g.packages.iter().collect()
+        packages.to_vec()
     };
     if packages.is_empty() {
         println!("- {name}: nothing to do");
@@ -107,7 +111,139 @@ fn to_task(name: &str, g: &ToolGroup) -> Result<Option<Task>> {
     }))
 }
 
-pub fn run(groups: &IndexMap<String, ToolGroup>, opts: &tasks::Opts) -> Result<()> {
+/// Package manager that `dot install` can install itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Manager {
+    Scoop,
+    Brew,
+}
+
+impl Manager {
+    fn of(via: Via) -> Option<Self> {
+        match via {
+            Via::Scoop | Via::ScoopGlobal | Via::ScoopBucket if cfg!(windows) => Some(Self::Scoop),
+            Via::Brew if !cfg!(windows) => Some(Self::Brew),
+            _ => None,
+        }
+    }
+
+    fn program(self) -> &'static str {
+        match self {
+            Self::Scoop => "scoop",
+            Self::Brew => "brew",
+        }
+    }
+
+    /// Official installer, run through a shell.
+    fn installer(self) -> (&'static str, Vec<String>) {
+        match self {
+            // The scoop installer refuses to run elevated unless told so.
+            Self::Scoop => (
+                "powershell",
+                vec![
+                    "-NoProfile".into(),
+                    "-ExecutionPolicy".into(),
+                    "Bypass".into(),
+                    "-Command".into(),
+                    if is_elevated() {
+                        "& ([scriptblock]::Create((Invoke-RestMethod https://get.scoop.sh))) -RunAsAdmin"
+                    } else {
+                        "Invoke-RestMethod https://get.scoop.sh | Invoke-Expression"
+                    }
+                    .into(),
+                ],
+            ),
+            Self::Brew => (
+                "bash",
+                vec![
+                    "-c".into(),
+                    r#"/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)""#.into(),
+                ],
+            ),
+        }
+    }
+
+    /// Where the installer puts the program (not yet in this process' PATH).
+    fn bin_dirs(self) -> Vec<std::path::PathBuf> {
+        let home = dirs::home_dir().unwrap_or_default();
+        match self {
+            Self::Scoop => vec![
+                std::env::var_os("SCOOP")
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| home.join("scoop"))
+                    .join("shims"),
+            ],
+            Self::Brew => vec![
+                "/opt/homebrew/bin".into(),
+                "/usr/local/bin".into(),
+                "/home/linuxbrew/.linuxbrew/bin".into(),
+                home.join(".linuxbrew").join("bin"),
+            ],
+        }
+    }
+
+    /// Install the manager and add it to PATH for the rest of this run.
+    fn install(self, dry_run: bool) -> Result<()> {
+        let (prog, args) = self.installer();
+        println!("[32m==> {} (not installed)[0m", self.program());
+        println!("    $ {prog} {}", args.join(" "));
+        if dry_run {
+            return Ok(());
+        }
+        let status = std::process::Command::new(which::which(prog)?)
+            .args(&args)
+            .status()?;
+        if !status.success() {
+            bail!("installing {} failed: exit status {status}", self.program());
+        }
+        let mut paths: Vec<_> = self
+            .bin_dirs()
+            .into_iter()
+            .filter(|d| {
+                d.join(self.program()).exists()
+                    || d.join(format!("{}.cmd", self.program())).exists()
+            })
+            .collect();
+        paths.extend(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        ));
+        // SAFETY: single-threaded here; only child processes read PATH afterwards.
+        unsafe { std::env::set_var("PATH", std::env::join_paths(paths)?) };
+        if which::which(self.program()).is_err() {
+            bail!(
+                "{} was installed but is not in PATH; open a new shell and re-run",
+                self.program()
+            );
+        }
+        Ok(())
+    }
+}
+
+fn applies_here(g: &ToolGroup) -> bool {
+    g.os.is_empty() || g.os.iter().any(|o| o == std::env::consts::OS)
+}
+
+/// Package name of an entry (`"name url"` buckets -> `name`).
+fn package_name(entry: &str) -> &str {
+    entry.split_whitespace().next().unwrap_or(entry)
+}
+
+/// Whether `entry` of group `group` matches a `--package` spec: `name` or `group:name`.
+fn spec_matches(spec: &str, group: &str, entry: &str) -> bool {
+    let pkg = match spec.split_once(':') {
+        Some((g, p)) if g == group => p,
+        Some(_) => return false,
+        None => spec,
+    };
+    package_name(entry) == pkg
+}
+
+/// `packages`: only these packages (`name` or `group:name`) of the selected groups.
+pub fn run(
+    groups: &IndexMap<String, ToolGroup>,
+    opts: &tasks::Opts,
+    packages: &[String],
+) -> Result<()> {
     // Select by group name here: groups with nothing to do never become tasks.
     for name in opts.only.iter().chain(&opts.skip) {
         if !groups.contains_key(name) {
@@ -115,14 +251,54 @@ pub fn run(groups: &IndexMap<String, ToolGroup>, opts: &tasks::Opts) -> Result<(
             bail!("unknown group `{name}` (known: {known})");
         }
     }
-    let mut tasks_map = IndexMap::new();
-    for (name, g) in groups {
-        let selected =
-            (opts.only.is_empty() || opts.only.contains(name)) && !opts.skip.contains(name);
-        if !selected {
-            continue;
+    let selected: Vec<(&String, &ToolGroup, Vec<&String>)> = groups
+        .iter()
+        .filter(|(name, g)| {
+            (opts.only.is_empty() || opts.only.contains(name))
+                && !opts.skip.contains(name)
+                && applies_here(g)
+        })
+        .map(|(name, g)| {
+            let pkgs: Vec<&String> = g
+                .packages
+                .iter()
+                .filter(|e| {
+                    packages.is_empty() || packages.iter().any(|s| spec_matches(s, name, e))
+                })
+                .collect();
+            (name, g, pkgs)
+        })
+        .filter(|(_, _, pkgs)| packages.is_empty() || !pkgs.is_empty())
+        .collect();
+    for spec in packages {
+        if !selected
+            .iter()
+            .any(|(name, _, pkgs)| pkgs.iter().any(|e| spec_matches(spec, name, e)))
+        {
+            bail!("package `{spec}` is not in any selected [install.*] group for this OS");
         }
-        if let Some(task) = to_task(name, g)? {
+    }
+
+    // Missing scoop / brew: install it before the groups that use it.
+    let mut managers: Vec<Manager> = Vec::new();
+    for m in selected
+        .iter()
+        .filter(|(_, g, _)| g.cmd.is_none())
+        .filter_map(|(_, g, _)| g.via.and_then(Manager::of))
+    {
+        if !managers.contains(&m) {
+            managers.push(m);
+        }
+    }
+    for m in managers {
+        if which::which(m.program()).is_err() {
+            m.install(opts.dry_run)?;
+        }
+    }
+
+    let mut tasks_map = IndexMap::new();
+    for (name, g, pkgs) in selected {
+        if let Some(task) = to_task(name, g, &pkgs)? {
             tasks_map.insert(name.clone(), task);
         }
     }
@@ -132,4 +308,18 @@ pub fn run(groups: &IndexMap<String, ToolGroup>, opts: &tasks::Opts) -> Result<(
         dry_run: opts.dry_run,
     };
     tasks::run(&tasks_map, &opts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn package_specs() {
+        assert!(spec_matches("sed", "cli", "sed"));
+        assert!(spec_matches("cli:sed", "cli", "sed"));
+        assert!(!spec_matches("dev:sed", "cli", "sed"));
+        assert!(spec_matches("jp", "buckets", "jp https://github.com/x/jp"));
+        assert!(!spec_matches("se", "cli", "sed"));
+    }
 }
