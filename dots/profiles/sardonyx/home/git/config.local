@@ -15,5 +15,7 @@
   pushInsteadOf = git://github.com/
   pushInsteadOf = https://github.com/
 
-[credential "helperselector"]
-  selected = manager
+# No selector dialog
+[credential]
+  helper =
+  helper = manager
