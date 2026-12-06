@@ -5,7 +5,7 @@
 
 [install.scoop_buckets]
 via      = "scoop_bucket"
-packages = ["extras", "versions", "java", "jp"]
+packages = ["extras", "versions", "jp"]
 
 # 7-Zip: only 7zip-dark (global). scoop extracts with it via
 # `scoop config use_external_7zip true`.
@@ -21,14 +21,14 @@ packages = [
   "aria2",
   "delta",
   "difftastic",
-  "dog",
-  "duf",
-  "dust",
-  "gping",
+  # "dog",
+  # "duf",
+  # "dust",
+  # "gping",
   "sed",
   "tre-command",
-  "xh",
-  "yq",
+  # "xh",
+  # "yq",
   "zstd",
 ]
 
@@ -38,18 +38,18 @@ packages = [
   "act",
   "ctags",
   "direnv",
-  "dive",
+  # "dive",
   "gh",
   "git-filter-repo",
   "gitui",
-  "gpg4win",
+  # "gpg4win",
   "hadolint",
   "hyperfine",
-  "lazydocker",
+  # "lazydocker",
   "shellcheck",
   "shfmt",
   "tokei",
-  "dockercompletion",
+  # "dockercompletion",
 ]
 
 [install.editors]
@@ -63,40 +63,33 @@ packages = [
   "go",
   "perl",
   "lua",
-  "luarocks",
+  # "luarocks",
   "luacheck",
   "zig",
   "stack",
-  "temurin21-jdk",
+  # "temurin21-jdk",
   "nasm",
   "make",
-  "scons",
+  # "scons",
   "xmake",
-  "iverilog",
-  "wasmtime",
+  # "iverilog",
+  # "wasmtime",
   "sqlite",
-  "innounp",
+  # "innounp",
   "lessmsi",
   "dark",
-  "scriptcs",
+  # "scriptcs",
 ]
 
 # Not here on purpose (one source each): Node -> vite-plus, OpenSSH -> Windows'
-# own, pkg-config -> Strawberry Perl's, sudo -> Windows' own.
+# own, pkg-config -> Strawberry Perl's, sudo -> Windows' own, gpg -> Git's
+# (git runs its own usr/bin/gpg anyway; ~/.gnupg links to %APPDATA%/gnupg).
 
 # Python: uv only (standalone uv in ~/.local/bin), newest 3.x as `python` there.
 # CLIs: `uv tool install <name>` when needed. No scoop/winget Python, no pipx.
 [install.uv_python]
 cmd      = "uv python install --default"
 packages = ["3"]
-
-# Apps installed by scoop that also register with Windows (ARP): winget sees
-# them and `winget upgrade --all` would upgrade them outside scoop.
-[install.winget_pins]
-cmd      = "winget pin add --blocking --id"
-each     = true
-os       = ["windows"]
-packages = ["GnuPG.Gpg4win", "GnuPG.GnuPG"] # gpg4win registers both
 
 # [install.docs]
 # via      = "scoop"
@@ -107,12 +100,12 @@ via = "scoop"
 packages = [
   "cascadeur",
   # "cheat-engine",
-  "ghidra",
-  "komorebi",
+  # "ghidra",
+  # "komorebi",
   "logexpert",
   "qalculate",
   "qemu",
-  "radare2",
+  # "radare2",
   "rainmeter",
   "rapidee",
   # "termshark",
@@ -138,48 +131,48 @@ packages = [
 [install.cargo_dev]
 via = "cargo"
 packages = [
-  "bingrep",
-  "bloaty-metafile",
+  # "bingrep",
+  # "bloaty-metafile",
   # "blondie",
   # "bootimage",
   # "cargo-about",
   "cargo-asm",
-  "cargo-benchcmp",
+  # "cargo-benchcmp",
   "cargo-binutils",
-  "cargo-bloat",
+  # "cargo-bloat",
   "cargo-bundle-licenses",
   "cargo-deny",
-  "cargo-edit",
+  # "cargo-edit",
   "cargo-expand",
   "cargo-generate",
   "cargo-insta",
   "cargo-license",
-  "cargo-lichking",
+  # "cargo-lichking",
   "cargo-make",
-  "cargo-modules",
+  # "cargo-modules",
   "cargo-nextest",
-  "cargo-plonk",
-  "cargo-rdme",
-  "cargo-release",
+  # "cargo-plonk",
+  # "cargo-rdme",
+  # "cargo-release",
   "cargo-smart-release",
-  "cargo-udeps",
-  "cargo-vcpkg",
-  "cargo-vet",
+  # "cargo-udeps",
+  # "cargo-vcpkg",
+  # "cargo-vet",
   "cargo-wix",
-  "cargo-wizard",
+  # "cargo-wizard",
   "cargo-workspaces",
-  "cargo-zigbuild",
+  # "cargo-zigbuild",
   "cbindgen",
-  "cross",
+  # "cross",
   "create-tauri-app",
-  "maram",
+  # "maram",
   "parol",
   "parol-ls",
   "rustfilt",
   "trunk",
-  "twiggy",
-  "vcpkg_cli",
-  "wasm-pack",
+  # "twiggy",
+  # "vcpkg_cli",
+  # "wasm-pack",
   "xargo",
 ]
 

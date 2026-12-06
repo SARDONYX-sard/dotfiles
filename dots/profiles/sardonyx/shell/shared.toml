@@ -1,18 +1,6 @@
 #:schema ../../../schemas/shared.schema.json
 # Merged over dots/core/shell/shared.toml (tables merge, values replace).
 
-[path]
-# Replaces the core list (arrays are not merged): same entries, plus gpg4win's
-# GnuPG first, ahead of the older gpg that scoop's global git shims.
-prepend = [
-  "~/scoop/apps/gpg4win/current/GnuPG/bin",
-  "~/.local/bin",
-  "~/.cargo/bin",
-  "~/.asdf/shims",
-  "~/.deno/bin",
-  "~/.bun/bin",
-]
-
 [env]
 DOT_EDIT_MODE = "vi"
 DOT_BASH_EXEC = { value = "fish", requires = "fish", shells = ["bash"] }
