@@ -55,6 +55,7 @@ pacman = { cmd = "sudo pacman -Syu --noconfirm", unless = "yay" }
 apt    = ["sudo apt update -y", "sudo apt upgrade -y", "sudo apt autoremove -y"]
 brew   = "brew upgrade"
 rustup = "rustup update"
+uv     = ["uv self update", "uv python upgrade", "uv tool upgrade --all"]
 cargo  = { cmd = "cargo install-update -a", requires = "cargo-install-update" }
 deno   = "deno upgrade"
 npm    = "npm up -g"

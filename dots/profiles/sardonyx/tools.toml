@@ -7,6 +7,8 @@
 via      = "scoop_bucket"
 packages = ["extras", "versions", "java", "jp"]
 
+# 7-Zip: only 7zip-dark (global). scoop extracts with it via
+# `scoop config use_external_7zip true`.
 [install.scoop_global]
 via      = "scoop_global"
 packages = ["git", "7zip-dark"]
@@ -16,7 +18,6 @@ packages = ["git", "7zip-dark"]
 [install.cli]
 via = "scoop"
 packages = [
-  "7zip",
   "aria2",
   "delta",
   "difftastic",
@@ -45,7 +46,6 @@ packages = [
   "hadolint",
   "hyperfine",
   "lazydocker",
-  "OpenSSH",
   "shellcheck",
   "shfmt",
   "tokei",
@@ -61,8 +61,6 @@ via = "scoop"
 packages = [
   "deno",
   "go",
-  "nodejs-lts",
-  "python",
   "perl",
   "lua",
   "luarocks",
@@ -72,7 +70,6 @@ packages = [
   "temurin21-jdk",
   "nasm",
   "make",
-  "pkg-config",
   "scons",
   "xmake",
   "iverilog",
@@ -81,9 +78,25 @@ packages = [
   "innounp",
   "lessmsi",
   "dark",
-  "psutils",
   "scriptcs",
 ]
+
+# Not here on purpose (one source each): Node -> vite-plus, OpenSSH -> Windows'
+# own, pkg-config -> Strawberry Perl's, sudo -> Windows' own.
+
+# Python: uv only (standalone uv in ~/.local/bin), newest 3.x as `python` there.
+# CLIs: `uv tool install <name>` when needed. No scoop/winget Python, no pipx.
+[install.uv_python]
+cmd      = "uv python install --default"
+packages = ["3"]
+
+# Apps installed by scoop that also register with Windows (ARP): winget sees
+# them and `winget upgrade --all` would upgrade them outside scoop.
+[install.winget_pins]
+cmd      = "winget pin add --blocking --id"
+each     = true
+os       = ["windows"]
+packages = ["GnuPG.Gpg4win", "GnuPG.GnuPG"] # gpg4win registers both
 
 # [install.docs]
 # via      = "scoop"
