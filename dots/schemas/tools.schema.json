@@ -119,7 +119,7 @@
           "default": false
         },
         "os": {
-          "description": "Restrict to these OS names. Empty = all.",
+          "description": "Restrict to these OS names. Empty = the default of `via` (scoop/winget:\nwindows, apt/pacman: linux, brew: macos, others: all); with `cmd`, all.",
           "type": "array",
           "default": [],
           "items": {

@@ -53,6 +53,19 @@ pub enum Via {
     Npm,
 }
 
+impl Via {
+    /// OS names a group with this `via` and no `os` applies to. Empty = all.
+    pub fn default_os(self) -> &'static [&'static str] {
+        match self {
+            Self::Scoop | Self::ScoopGlobal | Self::ScoopBucket | Self::Winget => &["windows"],
+            Self::Apt | Self::Pacman => &["linux"],
+            // Homebrew also runs on Linux: opt in there with `os = ["macos", "linux"]`.
+            Self::Brew => &["macos"],
+            Self::Cargo | Self::Pipx | Self::Npm => &[],
+        }
+    }
+}
+
 /// A group of packages installed with one package manager.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -67,7 +80,8 @@ pub struct ToolGroup {
     /// Run the command once per package instead of once with all of them.
     #[serde(default)]
     pub each: bool,
-    /// Restrict to these OS names. Empty = all.
+    /// Restrict to these OS names. Empty = the default of `via` (scoop/winget:
+    /// windows, apt/pacman: linux, brew: macos, others: all); with `cmd`, all.
     #[serde(default)]
     #[schemars(extend("items" = { "enum": ["windows", "linux", "macos"] }))]
     pub os: Vec<String>,

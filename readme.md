@@ -161,7 +161,7 @@ WSL `/mnt/*` -> Windows `git.exe` (~20x faster).
 |               | conditions            | `requires` · `os = ["windows"\|"linux"\|"macos"\|"unix"\|"wsl"]` · `shells`            |
 |               | `[[eval]]`            | `zoxide init …` output inlined at gen time; `lazy = true` -> pwsh idle load            |
 |               | `[env]`               | `DOT_EDIT_MODE = "vi"` (unset = emacs keys) · `DOT_BASH_EXEC = "fish"`                 |
-| `tools.toml`  | `[install.<group>]`   | `via = "scoop"\|"cargo"\|"apt"\|…`, `packages = […]`                                   |
+| `tools.toml`  | `[install.<group>]`   | `via = "scoop"\|"cargo"\|"apt"\|…`, `packages = […]`, `os` (default: by `via`)              |
 |               | `[upgrade]` `[clean]` | `name = "cmd"` · `["cmd1", "cmd2"]` · `{ cmd, paths, requires, unless, os }`           |
 
 Editor completion -> `#:schema` line + a TOML LSP with JSON Schema support.

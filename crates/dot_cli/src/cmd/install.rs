@@ -4,6 +4,8 @@
 //! its package manager is missing, run in file order. Package managers skip
 //! already-installed packages themselves, so re-running is safe.
 //!
+//! Groups without `os` apply to the OS of their `via` (`Via::default_os`).
+//!
 //! scoop / Homebrew are not installed by default: when a selected group needs
 //! one that is missing, it is installed first (official installer).
 
@@ -219,8 +221,17 @@ impl Manager {
     }
 }
 
+/// `os`, else the default of `via` (a custom `cmd` replaces `via`: all OSes).
 fn applies_here(g: &ToolGroup) -> bool {
-    g.os.is_empty() || g.os.iter().any(|o| o == std::env::consts::OS)
+    let os: Vec<&str> = if !g.os.is_empty() {
+        g.os.iter().map(String::as_str).collect()
+    } else {
+        match (&g.cmd, g.via) {
+            (None, Some(v)) => v.default_os().to_vec(),
+            _ => Vec::new(),
+        }
+    };
+    os.is_empty() || os.contains(&std::env::consts::OS)
 }
 
 /// Package name of an entry (`"name url"` buckets -> `name`).
