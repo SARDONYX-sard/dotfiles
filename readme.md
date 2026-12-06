@@ -35,13 +35,13 @@ with options(use sardonyx profile)
 curl -fsSL https://raw.githubusercontent.com/SARDONYX-sard/dotfiles/main/bootstrap/install.sh | sh -s -- --profile sardonyx --install
 ```
 
-Flow: latest release = `dot` + `dots/`, SHA256-checked -> `~/dotfiles` -> `profile use` if `--profile` -> `gen` -> `deploy -n` -> confirm -> `deploy` -> scoop + `dot install` if `--install`
+Flow: latest release = `dot` + `dots/`, SHA256-checked -> `~/dotfiles` -> `profile use` if `--profile` -> `gen` -> `deploy -n` -> confirm -> `deploy` -> `dot install --yes` if `--install`
 
 | Option (ps1 / sh)                      | Effect                                               |
 | -------------------------------------- | ---------------------------------------------------- |
 | `-Yes` / `--yes`                       | no confirm                                           |
 | `-Profile <name>` / `--profile <name>` | activate a profile                                   |
-| `-Install` / `--install`               | + scoop (Windows, if missing) + `dot install` (git…) |
+| `-Install` / `--install`               | + `dot install --yes` (+ scoop/brew if missing)      |
 | `-Force` / `--force`                   | backup + replace real files                          |
 | `-Prune` / `--prune`                   | remove old links into the repo                       |
 | `-Dir <path>` / `--dir <path>`         | where `dots/` goes (default `~/dotfiles`)            |
@@ -96,7 +96,7 @@ Generated -> `~/.local/state/dot/` (shell scripts, deploy history, backups). Nev
 | `tui`                                                             | Links (deploy/rollback) · Profiles (where each value comes from) · Commands (install/upgrade/clean/gen; `l` packages, Space mark, `i` install marked, `n` dry run); vim keys, `K` full row |
 | `link <src> <dst> [-f] [-n]`                                      | `ln -s` for every OS (`~`/`{appdata}` ok); undoable                                      |
 | `gen`                                                             | `shared.toml` -> shell scripts (re-run after tool install/remove)                        |
-| `install` / `upgrade` / `clean` `[-n] [--only a,b] [--skip a,b]`  | `tools.toml`; `install -p pkg,group:pkg` = only those packages; installs scoop/brew if missing |
+| `install` / `upgrade` / `clean` `[-n] [--only a,b] [--skip a,b]`  | `tools.toml`; `install -p pkg,group:pkg` = only those packages; asks, then installs scoop/brew if missing (`-y`: no ask) |
 | `prompt`                                                          | Kali-style prompt (called by shells)                                                     |
 | `reveal [path\|cmd]`                                              | select in file manager (`iio` `ii` `start`)                                              |
 | `which <cmd> [-a]`                                                | PATH lookup, scoop shim -> real exe                                                      |

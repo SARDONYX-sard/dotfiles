@@ -12,7 +12,8 @@
 #   2. With --profile <name>, activate dots/profiles/<name> (`dot profile use`).
 #   3. dot gen; show `dot deploy -n`; deploy after confirmation (undo: `dot rollback`).
 #   4. Create ~/.gitconfig.local from the template if missing (and no profile links one).
-#   5. With --install, also run `dot install` (tools.toml).
+#   5. With --install, also run `dot install --yes` (tools.toml; installs Homebrew
+#      first on macOS if missing).
 #
 # Options: --yes --install --force --prune --from-source --profile <name> --dir <path>
 #          --repo <owner/repo> (or DOT_REPO; for forks). DOT_RELEASE_URL overrides the
@@ -188,7 +189,8 @@ fi
 # --- 5. tools ----------------------------------------------------------------------
 if [ "$install" = 1 ]; then
   step 'Install tools'
-  "$dot" install
+  # --install is the consent: dot installs Homebrew too (macOS) if missing.
+  "$dot" install --yes
 fi
 
 step 'Done. Open a new shell.'

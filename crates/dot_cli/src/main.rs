@@ -153,6 +153,9 @@ enum Cmd {
         /// Print what would run without running it.
         #[arg(long, short = 'n')]
         dry_run: bool,
+        /// Install a missing scoop / Homebrew without asking.
+        #[arg(long, short)]
+        yes: bool,
     },
     /// Write JSON Schemas for the TOML configs into `dots/schemas/`.
     Schema,
@@ -464,6 +467,7 @@ fn main() -> Result<()> {
             package,
             skip,
             dry_run,
+            yes,
         } => {
             let tools = dot_core::tools::Tools::load(&layers()?)?;
             cmd::install::run(
@@ -474,6 +478,7 @@ fn main() -> Result<()> {
                     dry_run,
                 },
                 &package,
+                yes,
             )?;
         }
         Cmd::Schema => {

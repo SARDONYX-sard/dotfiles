@@ -6,8 +6,11 @@
 //!
 //! Groups without `os` apply to the OS of their `via` (`Via::default_os`).
 //!
-//! scoop / Homebrew are not installed by default: when a selected group needs
-//! one that is missing, it is installed first (official installer).
+//! When a selected group needs scoop / Homebrew and it is missing, its official
+//! installer runs first, after a confirmation (`--yes` skips it). Without a
+//! terminal and `--yes`, the groups that need it are skipped instead.
+
+use std::io::{IsTerminal, Write};
 
 use anyhow::{Result, bail};
 use dot_core::tools::{Cmds, Task, ToolGroup, Via};
@@ -185,12 +188,16 @@ impl Manager {
     }
 
     /// Install the manager and add it to PATH for the rest of this run.
-    fn install(self, dry_run: bool) -> Result<()> {
+    /// `Ok(false)`: declined (or no terminal to ask and no `--yes`).
+    fn install(self, dry_run: bool, yes: bool) -> Result<bool> {
         let (prog, args) = self.installer();
         println!("[32m==> {} (not installed)[0m", self.program());
         println!("    $ {prog} {}", args.join(" "));
         if dry_run {
-            return Ok(());
+            return Ok(true);
+        }
+        if !yes && !confirm(&format!("Run the official {} installer?", self.program()))? {
+            return Ok(false);
         }
         let status = std::process::Command::new(which::which(prog)?)
             .args(&args)
@@ -217,8 +224,20 @@ impl Manager {
                 self.program()
             );
         }
-        Ok(())
+        Ok(true)
     }
+}
+
+/// `[y/N]` on the terminal; `false` without one.
+fn confirm(question: &str) -> Result<bool> {
+    if !std::io::stdin().is_terminal() {
+        return Ok(false);
+    }
+    print!("{question} [y/N] ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(matches!(answer.trim(), "y" | "Y" | "yes"))
 }
 
 /// `os`, else the default of `via` (a custom `cmd` replaces `via`: all OSes).
@@ -250,10 +269,12 @@ fn spec_matches(spec: &str, group: &str, entry: &str) -> bool {
 }
 
 /// `packages`: only these packages (`name` or `group:name`) of the selected groups.
+/// `yes`: install a missing scoop / Homebrew without asking.
 pub fn run(
     groups: &IndexMap<String, ToolGroup>,
     opts: &tasks::Opts,
     packages: &[String],
+    yes: bool,
 ) -> Result<()> {
     // Select by group name here: groups with nothing to do never become tasks.
     for name in opts.only.iter().chain(&opts.skip) {
@@ -262,7 +283,7 @@ pub fn run(
             bail!("unknown group `{name}` (known: {known})");
         }
     }
-    let selected: Vec<(&String, &ToolGroup, Vec<&String>)> = groups
+    let mut selected: Vec<(&String, &ToolGroup, Vec<&String>)> = groups
         .iter()
         .filter(|(name, g)| {
             (opts.only.is_empty() || opts.only.contains(name))
@@ -302,8 +323,12 @@ pub fn run(
         }
     }
     for m in managers {
-        if which::which(m.program()).is_err() {
-            m.install(opts.dry_run)?;
+        if which::which(m.program()).is_err() && !m.install(opts.dry_run, yes)? {
+            println!(
+                "- {} not installed: skipping the groups that need it (`dot install --yes` installs it)",
+                m.program()
+            );
+            selected.retain(|(_, g, _)| g.cmd.is_some() || g.via.and_then(Manager::of) != Some(m));
         }
     }
 

@@ -12,7 +12,7 @@
   2. With -Profile, activate dots/profiles/<name> (`dot profile use`).
   3. dot gen; show `dot deploy -n`; deploy after confirmation (undo: `dot rollback`).
   4. Create ~/.gitconfig.local from the template if missing (and no profile links one).
-  5. With -Install: install scoop if missing, then `dot install` (tools.toml).
+  5. With -Install: `dot install --yes` (tools.toml; installs scoop first if missing).
   Safe to re-run. Works in Windows PowerShell 5.1 and pwsh 7.
 #>
 [CmdletBinding()]
@@ -145,11 +145,8 @@ if (-not (Test-Path $gitLocal)) {
 
 # --- 5. tools --------------------------------------------------------------------
 if ($Install) {
-  if (-not (Get-Command scoop -ErrorAction Ignore)) {
-    Invoke-Step 'Install scoop' { Invoke-RestMethod https://get.scoop.sh | Invoke-Expression }
-    $env:PATH = (Join-Path $HOME 'scoop\shims') + [IO.Path]::PathSeparator + $env:PATH
-  }
-  Invoke-Step 'Install tools' { & $dot install }
+  # -Install is the consent: dot installs scoop too if missing.
+  Invoke-Step 'Install tools' { & $dot install --yes }
 }
 
 Write-Host 'Done. Open a new shell.' -ForegroundColor Green
