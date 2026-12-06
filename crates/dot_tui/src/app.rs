@@ -267,6 +267,8 @@ impl App {
             tools
                 .install
                 .iter()
+                // Groups for another OS would do nothing here.
+                .filter(|(_, g)| g.applies_here())
                 .map(|(n, g)| {
                     let how = match (&g.cmd, g.via) {
                         (Some(c), _) => c.clone(),

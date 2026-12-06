@@ -247,7 +247,7 @@ mod tests {
         assert!(
             app.commands
                 .iter()
-                .any(|c| c.args == ["install", "--only", "cli"])
+                .any(|c| c.args == ["install", "--only", "cargo_cli"])
         );
 
         // Tab cycles back to Links.
@@ -281,23 +281,30 @@ mod tests {
     fn install_single_and_marked_packages() {
         let mut app = App::new(&repo_root(), Some("sardonyx".into()));
         handle_key(&mut app, KeyCode::Char('3'));
-        let cli = app
+        let group = app
             .commands
             .iter()
-            .position(|c| c.args == ["install", "--only", "cli"])
+            .position(|c| c.args == ["install", "--only", "cargo_cli"])
             .unwrap();
-        app.command_state.select(Some(cli));
+        app.command_state.select(Some(group));
 
+        // cargo_cli: a group for every OS (scoop groups are hidden off Windows).
         // `l` lists the packages; Enter on one installs only that package.
         handle_key(&mut app, KeyCode::Char('l'));
-        let first = app.commands[cli + 1].clone();
-        assert_eq!(first.pkg.as_deref(), Some("7zip"));
+        let first = app.commands[group + 1].clone();
+        assert_eq!(first.pkg.as_deref(), Some("eza"));
         handle_key(&mut app, KeyCode::Char('j'));
         handle_key(&mut app, KeyCode::Enter);
         handle_key(&mut app, KeyCode::Char('y'));
         assert_eq!(
             app.exec.take().unwrap(),
-            ["install", "--only", "cli", "--package", "cli:7zip"]
+            [
+                "install",
+                "--only",
+                "cargo_cli",
+                "--package",
+                "cargo_cli:eza"
+            ]
         );
 
         // Space marks (and moves down); `i` installs the marked ones.
@@ -311,17 +318,17 @@ mod tests {
             [
                 "install",
                 "--only",
-                "cli",
+                "cargo_cli",
                 "--package",
-                "cli:7zip,cli:aria2"
+                "cargo_cli:eza,cargo_cli:choose"
             ]
         );
         assert!(app.marked.is_empty(), "cleared after running");
 
         // `h` on a package collapses its group and selects the group row.
-        app.command_state.select(Some(cli + 2));
+        app.command_state.select(Some(group + 2));
         handle_key(&mut app, KeyCode::Char('h'));
-        assert_eq!(app.command_state.selected(), Some(cli));
+        assert_eq!(app.command_state.selected(), Some(group));
         assert!(app.commands.iter().all(|c| c.pkg.is_none()));
     }
 

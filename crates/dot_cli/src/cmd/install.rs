@@ -240,19 +240,6 @@ fn confirm(question: &str) -> Result<bool> {
     Ok(matches!(answer.trim(), "y" | "Y" | "yes"))
 }
 
-/// `os`, else the default of `via` (a custom `cmd` replaces `via`: all OSes).
-fn applies_here(g: &ToolGroup) -> bool {
-    let os: Vec<&str> = if !g.os.is_empty() {
-        g.os.iter().map(String::as_str).collect()
-    } else {
-        match (&g.cmd, g.via) {
-            (None, Some(v)) => v.default_os().to_vec(),
-            _ => Vec::new(),
-        }
-    };
-    os.is_empty() || os.contains(&std::env::consts::OS)
-}
-
 /// Package name of an entry (`"name url"` buckets -> `name`).
 fn package_name(entry: &str) -> &str {
     entry.split_whitespace().next().unwrap_or(entry)
@@ -283,12 +270,29 @@ pub fn run(
             bail!("unknown group `{name}` (known: {known})");
         }
     }
+    // Groups named in --only (or packages given) for another OS: say so instead of
+    // silently doing nothing (`-p` specs of them are skipped, not an error).
+    let other_os: Vec<&String> = groups
+        .iter()
+        .filter(|(name, g)| {
+            !g.applies_here()
+                && !opts.skip.contains(name)
+                && (opts.only.contains(name)
+                    || packages
+                        .iter()
+                        .any(|s| g.packages.iter().any(|e| spec_matches(s, name, e))))
+        })
+        .map(|(name, g)| {
+            println!("- {name}: skipped ({} only)", g.os_names().join("/"));
+            name
+        })
+        .collect();
     let mut selected: Vec<(&String, &ToolGroup, Vec<&String>)> = groups
         .iter()
         .filter(|(name, g)| {
             (opts.only.is_empty() || opts.only.contains(name))
                 && !opts.skip.contains(name)
-                && applies_here(g)
+                && g.applies_here()
         })
         .map(|(name, g)| {
             let pkgs: Vec<&String> = g
@@ -303,6 +307,14 @@ pub fn run(
         .filter(|(_, _, pkgs)| packages.is_empty() || !pkgs.is_empty())
         .collect();
     for spec in packages {
+        if other_os.iter().any(|name| {
+            groups[name.as_str()]
+                .packages
+                .iter()
+                .any(|e| spec_matches(spec, name, e))
+        }) {
+            continue;
+        }
         if !selected
             .iter()
             .any(|(name, _, pkgs)| pkgs.iter().any(|e| spec_matches(spec, name, e)))

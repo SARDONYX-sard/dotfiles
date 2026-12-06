@@ -87,6 +87,26 @@ pub struct ToolGroup {
     pub os: Vec<String>,
 }
 
+impl ToolGroup {
+    /// OS names this group runs on: `os`, else the default of `via` (a custom
+    /// `cmd` replaces `via`: all). Empty = all.
+    pub fn os_names(&self) -> Vec<&str> {
+        if !self.os.is_empty() {
+            return self.os.iter().map(String::as_str).collect();
+        }
+        match (&self.cmd, self.via) {
+            (None, Some(v)) => v.default_os().to_vec(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether this group runs on the current OS.
+    pub fn applies_here(&self) -> bool {
+        let os = self.os_names();
+        os.is_empty() || os.contains(&std::env::consts::OS)
+    }
+}
+
 /// One or more command lines.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(untagged)]
