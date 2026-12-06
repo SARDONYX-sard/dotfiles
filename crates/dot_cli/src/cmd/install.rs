@@ -22,9 +22,8 @@ use super::tasks;
 fn builtin(via: Via) -> (&'static str, bool) {
     match via {
         Via::Scoop => ("scoop install", false),
-        // No `sudo`: Windows' sudo.exe defaults to a new window, so output and
-        // exit status would be lost. Elevation is checked in `to_task` instead.
-        Via::ScoopGlobal => ("scoop install --global", false),
+        // Elevated by the task runner (one prompt, after the other groups).
+        Via::ScoopGlobal => ("sudo scoop install --global", false),
         Via::ScoopBucket => ("scoop bucket add", true),
         Via::Winget => (
             "winget install --exact --accept-package-agreements --accept-source-agreements --id",
@@ -49,24 +48,6 @@ fn scoop_bucket_exists(entry: &str) -> bool {
     root.is_some_and(|r| r.join("buckets").join(name).is_dir())
 }
 
-/// Whether this process runs as administrator (always true off Windows; the
-/// commands there use `sudo` themselves).
-fn is_elevated() -> bool {
-    #[cfg(windows)]
-    {
-        #[link(name = "shell32")]
-        unsafe extern "system" {
-            fn IsUserAnAdmin() -> i32;
-        }
-        // SAFETY: no arguments; only queries the current process token.
-        unsafe { IsUserAnAdmin() != 0 }
-    }
-    #[cfg(not(windows))]
-    {
-        true
-    }
-}
-
 /// `None` when there is nothing left to do (e.g. all buckets already added).
 fn to_task(name: &str, g: &ToolGroup, packages: &[&String]) -> Result<Option<Task>> {
     let (cmd, each) = match (&g.cmd, g.via) {
@@ -77,10 +58,6 @@ fn to_task(name: &str, g: &ToolGroup, packages: &[&String]) -> Result<Option<Tas
         }
         (None, None) => bail!("[install.{name}] needs `via` or `cmd`"),
     };
-    if g.cmd.is_none() && g.via == Some(Via::ScoopGlobal) && !is_elevated() {
-        println!("- {name}: skipped (needs an elevated shell for `scoop install --global`)");
-        return Ok(None);
-    }
     // `scoop bucket add` fails (exit 2) for buckets that already exist.
     let packages: Vec<&String> = if g.cmd.is_none() && g.via == Some(Via::ScoopBucket) {
         packages
@@ -150,7 +127,7 @@ impl Manager {
                     "-ExecutionPolicy".into(),
                     "Bypass".into(),
                     "-Command".into(),
-                    if is_elevated() {
+                    if tasks::is_elevated() {
                         "& ([scriptblock]::Create((Invoke-RestMethod https://get.scoop.sh))) -RunAsAdmin"
                     } else {
                         "Invoke-RestMethod https://get.scoop.sh | Invoke-Expression"

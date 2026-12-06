@@ -161,7 +161,7 @@
           "const": "scoop"
         },
         {
-          "description": "`scoop install --global` (skipped unless run from an elevated shell)",
+          "description": "`scoop install --global` (run elevated, after the other groups: one UAC prompt)",
           "type": "string",
           "const": "scoop_global"
         },

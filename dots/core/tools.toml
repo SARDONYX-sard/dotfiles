@@ -49,6 +49,8 @@ yarn  = "yarn cache clean"
 [upgrade]
 dot    = "dot self update"
 scoop  = ["scoop update *", "scoop cleanup * --cache"]
+# `sudo` entries run last, after one prompt (Windows: one UAC elevation).
+scoop_global = { cmd = ["sudo scoop update -g *", "sudo scoop cleanup -g * --cache"], requires = "scoop" }
 winget = "winget upgrade --all"
 yay    = "yay -Syu --noconfirm"
 pacman = { cmd = "sudo pacman -Syu --noconfirm", unless = "yay" }

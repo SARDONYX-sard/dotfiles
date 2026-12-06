@@ -140,9 +140,9 @@ via = "cargo"
 packages = [
   "bingrep",
   "bloaty-metafile",
-  "blondie",
-  "bootimage",
-  "cargo-about",
+  # "blondie",
+  # "bootimage",
+  # "cargo-about",
   "cargo-asm",
   "cargo-benchcmp",
   "cargo-binutils",

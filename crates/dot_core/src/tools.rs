@@ -33,7 +33,7 @@ impl Tools {
 pub enum Via {
     /// `scoop install`
     Scoop,
-    /// `scoop install --global` (skipped unless run from an elevated shell)
+    /// `scoop install --global` (run elevated, after the other groups: one UAC prompt)
     ScoopGlobal,
     /// `scoop bucket add` (one per entry; e.g. `"extras"` or `"name https://repo"`)
     ScoopBucket,
