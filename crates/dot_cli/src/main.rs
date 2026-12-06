@@ -177,6 +177,9 @@ enum Cmd {
         /// Print to stdout instead of writing files.
         #[arg(long)]
         stdout: bool,
+        /// List the files that would be written (new / changed / unchanged).
+        #[arg(long, short = 'n', conflicts_with = "stdout")]
+        dry_run: bool,
     },
     /// Render the prompt. Called by each shell on every prompt.
     Prompt {
@@ -374,7 +377,7 @@ fn main() -> Result<()> {
     // Commands that set this machine up remember the repo for later runs elsewhere.
     if matches!(
         cli.cmd,
-        Cmd::Gen { .. } | Cmd::Deploy { dry_run: false, .. } | Cmd::Profile { .. }
+        Cmd::Gen { dry_run: false, .. } | Cmd::Deploy { dry_run: false, .. } | Cmd::Profile { .. }
     ) {
         dot_core::state::save_root(&root)?;
     }
@@ -523,7 +526,11 @@ fn main() -> Result<()> {
                 outln!("wrote {}", path.display());
             }
         }
-        Cmd::Gen { shell, stdout } => {
+        Cmd::Gen {
+            shell,
+            stdout,
+            dry_run,
+        } => {
             let shells = if shell.is_empty() {
                 dot_shellgen::default_shells()
             } else {
@@ -544,6 +551,16 @@ fn main() -> Result<()> {
                         return Ok(());
                     }
                 }
+            } else if dry_run {
+                for (p, text) in dot_shellgen::render_all(&layers()?, &shells)? {
+                    let state = match std::fs::read_to_string(&p) {
+                        Ok(old) if old == text => "unchanged",
+                        Ok(_) => "changed",
+                        Err(_) => "new",
+                    };
+                    outln!("would write {} ({state})", p.display());
+                }
+                outln!("done (dry run)");
             } else {
                 for p in dot_shellgen::generate_all(&layers()?, &shells)? {
                     outln!("wrote {}", p.display());

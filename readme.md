@@ -95,7 +95,7 @@ Generated -> `~/.local/state/dot/` (shell scripts, deploy history, backups). Nev
 | `rollback [-n]`                                                   | undo last deploy                                                                         |
 | `tui`                                                             | Links (deploy/rollback) · Profiles (where each value comes from) · Commands (install/upgrade/clean/gen; `l` packages, Space mark, `i` install marked, `n` dry run); vim keys, `K` full row |
 | `link <src> <dst> [-f] [-n]`                                      | `ln -s` for every OS (`~`/`{appdata}` ok); undoable                                      |
-| `gen`                                                             | `shared.toml` -> shell scripts (re-run after tool install/remove)                        |
+| `gen [-n]`                                                        | `shared.toml` -> shell scripts (re-run after tool install/remove)                        |
 | `install` / `upgrade` / `clean` `[-n] [--only a,b] [--skip a,b]`  | `tools.toml`; `install -p pkg,group:pkg` = only those packages; asks, then installs scoop/brew if missing (`-y`: no ask) |
 | `self update [-n]`                                                | update `dot` to the latest release (also in `dot upgrade`); cargo installs: `cargo install` |
 | `prompt`                                                          | Kali-style prompt (called by shells)                                                     |

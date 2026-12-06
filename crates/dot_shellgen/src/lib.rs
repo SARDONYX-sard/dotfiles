@@ -119,21 +119,31 @@ pub fn out_path(shell: Shell) -> Result<PathBuf> {
     Ok(out_dir()?.join(format!("init.{}", shell.ext())))
 }
 
-/// Generate all `shells`, returning written paths.
-pub fn generate_all(layers: &dot_core::profile::Layers, shells: &[Shell]) -> Result<Vec<PathBuf>> {
+/// Render all `shells` without writing: `(path, contents)` in write order.
+pub fn render_all(
+    layers: &dot_core::profile::Layers,
+    shells: &[Shell],
+) -> Result<Vec<(PathBuf, String)>> {
     let dots_dir = layers.dots.as_path();
     let shared = Shared::load(layers)?;
-    let mut written = Vec::new();
+    let mut files = Vec::new();
     for &shell in shells {
         let root = dots_dir.parent().unwrap_or(dots_dir);
         let generated = generate(&shared, shell, root)?;
         let path = out_path(shell)?;
-        if let Some(lazy) = &generated.lazy {
-            let lazy_path = path.with_extension(format!("lazy.{}", shell.ext()));
-            write(&lazy_path, lazy)?;
-            written.push(lazy_path);
+        if let Some(lazy) = generated.lazy {
+            files.push((path.with_extension(format!("lazy.{}", shell.ext())), lazy));
         }
-        write(&path, &generated.main)?;
+        files.push((path, generated.main));
+    }
+    Ok(files)
+}
+
+/// Generate all `shells`, returning written paths.
+pub fn generate_all(layers: &dot_core::profile::Layers, shells: &[Shell]) -> Result<Vec<PathBuf>> {
+    let mut written = Vec::new();
+    for (path, text) in render_all(layers, shells)? {
+        write(&path, &text)?;
         written.push(path);
     }
     Ok(written)
