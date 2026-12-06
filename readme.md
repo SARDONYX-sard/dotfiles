@@ -65,7 +65,7 @@ cargo install --locked --git https://github.com/SARDONYX-sard/dotfiles dot_cli  
 ```
 
 Or a prebuilt binary from [Releases](https://github.com/SARDONYX-sard/dotfiles/releases).
-No repo needed for `link` `which` `tolf` `colors` `reveal` `keyrate`; the rest use `--root` / `$DOT_ROOT`.
+No repo needed for `link` `which` `tolf` `colors` `reveal` `keyrate` `self`; the rest use `--root` / `$DOT_ROOT`.
 
 ## Layout
 
@@ -97,6 +97,7 @@ Generated -> `~/.local/state/dot/` (shell scripts, deploy history, backups). Nev
 | `link <src> <dst> [-f] [-n]`                                      | `ln -s` for every OS (`~`/`{appdata}` ok); undoable                                      |
 | `gen`                                                             | `shared.toml` -> shell scripts (re-run after tool install/remove)                        |
 | `install` / `upgrade` / `clean` `[-n] [--only a,b] [--skip a,b]`  | `tools.toml`; `install -p pkg,group:pkg` = only those packages; asks, then installs scoop/brew if missing (`-y`: no ask) |
+| `self update [-n]`                                                | update `dot` to the latest release (also in `dot upgrade`); cargo installs: `cargo install` |
 | `prompt`                                                          | Kali-style prompt (called by shells)                                                     |
 | `reveal [path\|cmd]`                                              | select in file manager (`iio` `ii` `start`)                                              |
 | `which <cmd> [-a]`                                                | PATH lookup, scoop shim -> real exe                                                      |

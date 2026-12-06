@@ -77,6 +77,16 @@ enum ProfileCmd {
 }
 
 #[derive(Subcommand)]
+enum SelfCmd {
+    /// Update `dot` to the latest GitHub release (`$DOT_REPO` for forks).
+    Update {
+        /// Show what would be downloaded without replacing anything.
+        #[arg(long, short = 'n')]
+        dry_run: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum Cmd {
     /// Manage profiles: personal layers in dots/profiles/<name> (inheritable).
     Profile {
@@ -225,6 +235,12 @@ enum Cmd {
         #[arg(long = "256")]
         all_256: bool,
     },
+    /// Manage the `dot` executable itself (like `rustup self`).
+    #[command(name = "self")]
+    DotSelf {
+        #[command(subcommand)]
+        cmd: SelfCmd,
+    },
     /// Convert CRLF to LF recursively (respects .gitignore, skips binaries).
     Tolf {
         /// Files or directories (default: current directory).
@@ -247,6 +263,9 @@ fn main() -> Result<()> {
     // Commands that do not need the dotfiles repo.
     match &cli.cmd {
         Cmd::Which { name, all } => return cmd::which::run(name, *all),
+        Cmd::DotSelf {
+            cmd: SelfCmd::Update { dry_run },
+        } => return cmd::self_update::update(*dry_run),
         Cmd::Link {
             src,
             dst,
@@ -538,6 +557,7 @@ fn main() -> Result<()> {
         | Cmd::Colors { .. }
         | Cmd::Reveal { .. }
         | Cmd::Tolf { .. }
+        | Cmd::DotSelf { .. }
         | Cmd::Keyrate { .. } => unreachable!(),
     }
     Ok(())

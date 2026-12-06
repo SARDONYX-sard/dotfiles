@@ -47,6 +47,7 @@ pnpm  = "pnpm store prune"
 yarn  = "yarn cache clean"
 
 [upgrade]
+dot    = "dot self update"
 scoop  = ["scoop update *", "scoop cleanup * --cache"]
 winget = "winget upgrade --all"
 yay    = "yay -Syu --noconfirm"
