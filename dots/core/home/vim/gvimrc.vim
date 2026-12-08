@@ -8,7 +8,9 @@
 " ```
 
 " colorscheme slate " slate|evening
-set transparency=220
+if !exists('g:transparency')
+    let g:transparency = 220
+endif
 
 " ==============================================================================
 " File:         colors/onedark.vim
@@ -96,10 +98,10 @@ function! SetupOnedarkColorScheme() abort
     hi Underlined           ctermbg=NONE ctermfg=NONE guibg=NONE    guifg=NONE    cterm=underline gui=underline
 
     " Spell
-    hi SpellBad             ctermbg=NONE ctermfg=NONE guibg=NONE    guifg=NONE    cterm=undercurl gui=undercurl ctermul=196 guisp=Red
-    hi SpellCap             ctermbg=NONE ctermfg=NONE guibg=NONE    guifg=NONE    cterm=undercurl gui=undercurl ctermul=226 guisp=Yellow
-    hi SpellLocal           ctermbg=NONE ctermfg=NONE guibg=NONE    guifg=NONE    cterm=undercurl gui=undercurl ctermul=51  guisp=Cyan
-    hi SpellRare            ctermbg=NONE ctermfg=NONE guibg=NONE    guifg=NONE    cterm=undercurl gui=undercurl ctermul=201 guisp=Magenta
+    hi SpellBad   ctermbg=NONE ctermfg=NONE guibg=NONE guifg=NONE cterm=undercurl gui=undercurl guisp=Red
+    hi SpellCap   ctermbg=NONE ctermfg=NONE guibg=NONE guifg=NONE cterm=undercurl gui=undercurl guisp=Yellow
+    hi SpellLocal ctermbg=NONE ctermfg=NONE guibg=NONE guifg=NONE cterm=undercurl gui=undercurl guisp=Cyan
+    hi SpellRare  ctermbg=NONE ctermfg=NONE guibg=NONE guifg=NONE cterm=undercurl gui=undercurl guisp=Magenta
 
     " Highlight links
     hi! link SignColumn         LineNr
