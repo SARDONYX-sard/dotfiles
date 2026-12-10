@@ -16,118 +16,10 @@ $DotPwshDir = [IO.Path]::Combine("$env:DOT_ROOT", 'dots', 'core', 'shell', 'pwsh
 # Vi mode only when DOT_EDIT_MODE=vi (shared.toml [env]); otherwise Emacs keys.
 $IsViMode = $env:DOT_EDIT_MODE -eq 'vi'
 Set-PSReadLineOption -EditMode $(if ($IsViMode) { 'Vi' } else { 'Emacs' }) -BellStyle None -HistoryNoDuplicates
-Set-PSReadLineOption -AddToHistoryHandler {
-  param($line)
-  # Skip one-letter commands and lines tagged SKIPHISTORY.
-  -not ($line -match '^[a-z]$' -or $line -match 'SKIPHISTORY')
-}
-
-if ($IsViMode) {
-  # Cursor: blinking block (normal/visual) / bar (insert). Mode letter: rewrite the
-  # 2nd column of the input line (`+I$` / `+N$` / `+V$`, drawn by `prompt`) in place,
-  # so the status line is not re-rendered. Skipped for multi-line input.
-  $global:ViDrawMode = {
-    param([string]$mode) # I, N or V
-    $esc = [char]27
-    $line = $null; $cursor = 0
-    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
-    $color = @{ I = 34; N = 33; V = 35 }[$mode]
-    $mark = if ($line.Contains("`n")) { '' } else { "${esc}7`r$esc[1C$esc[${color}m$mode$esc[0m${esc}8" }
-    [Console]::Write($(if ($mode -eq 'I') { "$esc[5 q" } else { "$esc[1 q" }) + $mark)
-  }
-  Set-PSReadLineOption -ViModeIndicator Script -ViModeChangeHandler {
-    & $global:ViDrawMode $(if ($args[0] -eq 'Command') { 'N' } else { 'I' })
-  }
-
-  # Visual mode in the shell itself (like fish), instead of the default `v` that opens
-  # the line in $EDITOR. `v` reads keys in its own loop, so y/d/c keep their chords
-  # (dd, yw, ...) outside it. Motions h l w b e 0 $ extend the selection; then
-  # y = copy, d/x = cut, c = cut + insert (system clipboard); Esc/v/other = cancel.
-  Set-PSReadLineKeyHandler -Key 'v' -ViMode Command -BriefDescription 'viVisual' -ScriptBlock {
-    $rl = [Microsoft.PowerShell.PSConsoleReadLine]
-    $motions = @{
-      h = 'SelectBackwardChar'; l = 'SelectForwardChar'; w = 'SelectNextWord'
-      b = 'SelectBackwardWord'; e = 'SelectForwardWord'; '0' = 'SelectBackwardsLine'; '$' = 'SelectLine'
-    }
-    & $global:ViDrawMode 'V'
-    $self = $rl.GetField('_singleton', 'NonPublic,Static').GetValue($null)
-    # Include the char under the cursor. On the last char SelectForwardChar cannot
-    # move (Vi command mode stops there), so anchor after it and select backward.
-    $line = $null; $cursor = 0
-    $rl::GetBufferState([ref]$line, [ref]$cursor)
-    if ($cursor -lt $line.Length - 1) { $rl::SelectForwardChar() }
-    elseif ($line.Length -gt 0) {
-      $rl.GetField('_current', 'NonPublic,Instance').SetValue($self, $line.Length)
-      $rl::SelectBackwardChar()
-    }
-    while ($true) {
-      $c = [string][Console]::ReadKey($true).KeyChar
-      if (-not $motions.ContainsKey($c)) { break }
-      $fn = $motions[$c]
-      $rl::$fn()
-    }
-
-    $start = 0; $length = 0
-    $rl::GetSelectionState([ref]$start, [ref]$length)
-    if ($c -eq 'y') { $rl::Copy() }
-    elseif ('d', 'x', 'c' -contains $c) { $rl::Cut() }
-
-    # Collapse the selection at its start: PSReadLine has no public API for this, so
-    # move the mark there (private `_mark`) and nudge the cursor to re-render.
-    if ($start -ge 0) { $rl::SetCursorPosition($start) }
-    $line = $null; $cursor = 0
-    $rl::GetBufferState([ref]$line, [ref]$cursor)
-    $rl.GetField('_mark', 'NonPublic,Instance').SetValue($self, $cursor)
-    if ($cursor -lt $line.Length - 1) { $rl::SelectForwardChar(); $rl::SelectBackwardChar() }
-    elseif ($cursor -gt 0) { $rl::SelectBackwardChar(); $rl::SelectForwardChar() }
-
-    if ($c -eq 'c') { $rl::ViInsertMode() } else { & $global:ViDrawMode 'N' }
-  }
-
-  # jj / jk -> normal mode (second key within 300ms of `j`).
-  $global:JTimer = [Diagnostics.Stopwatch]::new()
-  foreach ($key in 'j', 'k') {
-    Set-PSReadLineKeyHandler -Key $key -ViMode Insert -ScriptBlock {
-      param($k)
-      $line = $null; $cursor = 0
-      [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
-      $afterJ = $cursor -gt 0 -and $line[$cursor - 1] -eq 'j'
-      if ($afterJ -and $global:JTimer.IsRunning -and $global:JTimer.ElapsedMilliseconds -le 300) {
-        $global:JTimer.Reset()
-        [Microsoft.PowerShell.PSConsoleReadLine]::Delete($cursor - 1, 1)
-        [Microsoft.PowerShell.PSConsoleReadLine]::ViCommandMode()
-        return
-      }
-      [Microsoft.PowerShell.PSConsoleReadLine]::Insert([string]$k.KeyChar)
-      if ($k.KeyChar -eq 'j') { $global:JTimer.Restart() } else { $global:JTimer.Reset() }
-    }
-  }
-} # $IsViMode
-
-Set-PSReadLineKeyHandler -Key 'alt+r' -BriefDescription 'reloadProfile' -ScriptBlock {
-  [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
-  [Microsoft.PowerShell.PSConsoleReadLine]::Insert('<#SKIPHISTORY#> . $PROFILE')
-  [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
-}
-Set-PSReadLineKeyHandler -Key 'alt+a' -BriefDescription 'yankLastArgAsVariable' -ScriptBlock {
-  [Microsoft.PowerShell.PSConsoleReadLine]::Insert('$')
-  [Microsoft.PowerShell.PSConsoleReadLine]::YankLastArg()
-  $line = $null; $cursor = 0
-  [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
-  if ($line -match '\$\$') {
-    [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, ($line -replace '\$\$', '$'))
-  }
-}
-Set-PSReadLineKeyHandler -Key 'ctrl+V' -BriefDescription 'clipboardToVariable' -ScriptBlock {
-  [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
-  [Microsoft.PowerShell.PSConsoleReadLine]::Insert('<#SKIPHISTORY#> Get-Clipboard | Set-Variable CLIPPING')
-  [Microsoft.PowerShell.PSConsoleReadLine]::AddToHistory('$CLIPPING ')
-  [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
-}
 
 # --- fzf ----------------------------------------------------------------------
 # Ctrl+R (history) and Ctrl+T (files) call fzf directly: no PSFzf, nothing loaded at
-# startup. Fullscreen (--height=100%): inline fzf at the bottom of the window scrolls
+# startup. Ctrl+T is bound with the deferred keys below. Fullscreen (--height=100%): inline fzf at the bottom of the window scrolls
 # the screen and leaves PSReadLine's prompt at the old row.
 $global:FzfRun = {
   param([string[]]$FzfArgs, [string]$InputText)
@@ -154,15 +46,131 @@ Set-PSReadLineKeyHandler -Key 'ctrl+r' -BriefDescription 'fzfHistory' -ScriptBlo
   $sel = & $global:FzfRun @('--read0', '--print0', '--scheme=history', '--no-sort', '--query', $line) ($list -join [char]0)
   if ($sel) { $rl::RevertLine(); $rl::Insert((($sel -join "`n") -split [char]0)[0]) }
 }
-Set-PSReadLineKeyHandler -Key 'ctrl+t' -BriefDescription 'fzfFiles' -ScriptBlock {
-  if (-not (Find-Exe fzf)) { return }
-  # $env:FZF_CTRL_T_COMMAND / _OPTS come from shared.toml, like fzf's own shell bindings.
-  $fzfArgs = @('--multi') + $(if ($env:FZF_CTRL_T_OPTS) { [Management.Automation.PSParser]::Tokenize($env:FZF_CTRL_T_OPTS, [ref]$null) | ForEach-Object { $_.Content } })
-  $text = if ($env:FZF_CTRL_T_COMMAND) { (& ([scriptblock]::Create($env:FZF_CTRL_T_COMMAND))) -join "`n" } else { $null }
-  $sel = & $global:FzfRun $fzfArgs $text
-  if ($sel) {
-    [Microsoft.PowerShell.PSConsoleReadLine]::Insert((@($sel) | ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }) -join ' ')
+# --- Deferred keys ---------------------------------------------------------
+# Registered on first idle (see OnIdle below): ~30-40ms off startup. Only Ctrl+R is
+# bound at startup, so history search works the moment the prompt appears.
+$global:DotDeferredKeys = {
+  Set-PSReadLineOption -AddToHistoryHandler {
+    param($line)
+    # Skip one-letter commands and lines tagged SKIPHISTORY.
+    -not ($line -match '^[a-z]$' -or $line -match 'SKIPHISTORY')
   }
+
+  if ($IsViMode) {
+    # Cursor: blinking block (normal/visual) / bar (insert). Mode letter: rewrite the
+    # 2nd column of the input line (`+I$` / `+N$` / `+V$`, drawn by `prompt`) in place,
+    # so the status line is not re-rendered. Skipped for multi-line input.
+    $global:ViDrawMode = {
+      param([string]$mode) # I, N or V
+      $esc = [char]27
+      $line = $null; $cursor = 0
+      [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+      $color = @{ I = 34; N = 33; V = 35 }[$mode]
+      $mark = if ($line.Contains("`n")) { '' } else { "${esc}7`r$esc[1C$esc[${color}m$mode$esc[0m${esc}8" }
+      [Console]::Write($(if ($mode -eq 'I') { "$esc[5 q" } else { "$esc[1 q" }) + $mark)
+    }
+    Set-PSReadLineOption -ViModeIndicator Script -ViModeChangeHandler {
+      & $global:ViDrawMode $(if ($args[0] -eq 'Command') { 'N' } else { 'I' })
+    }
+
+    # Visual mode in the shell itself (like fish), instead of the default `v` that opens
+    # the line in $EDITOR. `v` reads keys in its own loop, so y/d/c keep their chords
+    # (dd, yw, ...) outside it. Motions h l w b e 0 $ extend the selection; then
+    # y = copy, d/x = cut, c = cut + insert (system clipboard); Esc/v/other = cancel.
+    Set-PSReadLineKeyHandler -Key 'v' -ViMode Command -BriefDescription 'viVisual' -ScriptBlock {
+      $rl = [Microsoft.PowerShell.PSConsoleReadLine]
+      $motions = @{
+        h = 'SelectBackwardChar'; l = 'SelectForwardChar'; w = 'SelectNextWord'
+        b = 'SelectBackwardWord'; e = 'SelectForwardWord'; '0' = 'SelectBackwardsLine'; '$' = 'SelectLine'
+      }
+      & $global:ViDrawMode 'V'
+      $self = $rl.GetField('_singleton', 'NonPublic,Static').GetValue($null)
+      # Include the char under the cursor. On the last char SelectForwardChar cannot
+      # move (Vi command mode stops there), so anchor after it and select backward.
+      $line = $null; $cursor = 0
+      $rl::GetBufferState([ref]$line, [ref]$cursor)
+      if ($cursor -lt $line.Length - 1) { $rl::SelectForwardChar() }
+      elseif ($line.Length -gt 0) {
+        $rl.GetField('_current', 'NonPublic,Instance').SetValue($self, $line.Length)
+        $rl::SelectBackwardChar()
+      }
+      while ($true) {
+        $c = [string][Console]::ReadKey($true).KeyChar
+        if (-not $motions.ContainsKey($c)) { break }
+        $fn = $motions[$c]
+        $rl::$fn()
+      }
+
+      $start = 0; $length = 0
+      $rl::GetSelectionState([ref]$start, [ref]$length)
+      if ($c -eq 'y') { $rl::Copy() }
+      elseif ('d', 'x', 'c' -contains $c) { $rl::Cut() }
+
+      # Collapse the selection at its start: PSReadLine has no public API for this, so
+      # move the mark there (private `_mark`) and nudge the cursor to re-render.
+      if ($start -ge 0) { $rl::SetCursorPosition($start) }
+      $line = $null; $cursor = 0
+      $rl::GetBufferState([ref]$line, [ref]$cursor)
+      $rl.GetField('_mark', 'NonPublic,Instance').SetValue($self, $cursor)
+      if ($cursor -lt $line.Length - 1) { $rl::SelectForwardChar(); $rl::SelectBackwardChar() }
+      elseif ($cursor -gt 0) { $rl::SelectBackwardChar(); $rl::SelectForwardChar() }
+
+      if ($c -eq 'c') { $rl::ViInsertMode() } else { & $global:ViDrawMode 'N' }
+    }
+
+    # jj / jk -> normal mode (second key within 300ms of `j`).
+    $global:JTimer = [Diagnostics.Stopwatch]::new()
+    foreach ($key in 'j', 'k') {
+      Set-PSReadLineKeyHandler -Key $key -ViMode Insert -ScriptBlock {
+        param($k)
+        $line = $null; $cursor = 0
+        [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+        $afterJ = $cursor -gt 0 -and $line[$cursor - 1] -eq 'j'
+        if ($afterJ -and $global:JTimer.IsRunning -and $global:JTimer.ElapsedMilliseconds -le 300) {
+          $global:JTimer.Reset()
+          [Microsoft.PowerShell.PSConsoleReadLine]::Delete($cursor - 1, 1)
+          [Microsoft.PowerShell.PSConsoleReadLine]::ViCommandMode()
+          return
+        }
+        [Microsoft.PowerShell.PSConsoleReadLine]::Insert([string]$k.KeyChar)
+        if ($k.KeyChar -eq 'j') { $global:JTimer.Restart() } else { $global:JTimer.Reset() }
+      }
+    }
+  } # $IsViMode
+
+  Set-PSReadLineKeyHandler -Key 'alt+r' -BriefDescription 'reloadProfile' -ScriptBlock {
+    [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+    [Microsoft.PowerShell.PSConsoleReadLine]::Insert('<#SKIPHISTORY#> . $PROFILE')
+    [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+  }
+  Set-PSReadLineKeyHandler -Key 'alt+a' -BriefDescription 'yankLastArgAsVariable' -ScriptBlock {
+    [Microsoft.PowerShell.PSConsoleReadLine]::Insert('$')
+    [Microsoft.PowerShell.PSConsoleReadLine]::YankLastArg()
+    $line = $null; $cursor = 0
+    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+    if ($line -match '\$\$') {
+      [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, ($line -replace '\$\$', '$'))
+    }
+  }
+  Set-PSReadLineKeyHandler -Key 'ctrl+V' -BriefDescription 'clipboardToVariable' -ScriptBlock {
+    [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+    [Microsoft.PowerShell.PSConsoleReadLine]::Insert('<#SKIPHISTORY#> Get-Clipboard | Set-Variable CLIPPING')
+    [Microsoft.PowerShell.PSConsoleReadLine]::AddToHistory('$CLIPPING ')
+    [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+  }
+
+  # Ctrl+T: fzf over files (FzfRun: see the fzf section).
+  Set-PSReadLineKeyHandler -Key 'ctrl+t' -BriefDescription 'fzfFiles' -ScriptBlock {
+    if (-not (Find-Exe fzf)) { return }
+    # $env:FZF_CTRL_T_COMMAND / _OPTS come from shared.toml, like fzf's own shell bindings.
+    $fzfArgs = @('--multi') + $(if ($env:FZF_CTRL_T_OPTS) { [Management.Automation.PSParser]::Tokenize($env:FZF_CTRL_T_OPTS, [ref]$null) | ForEach-Object { $_.Content } })
+    $text = if ($env:FZF_CTRL_T_COMMAND) { (& ([scriptblock]::Create($env:FZF_CTRL_T_COMMAND))) -join "`n" } else { $null }
+    $sel = & $global:FzfRun $fzfArgs $text
+    if ($sel) {
+      [Microsoft.PowerShell.PSConsoleReadLine]::Insert((@($sel) | ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }) -join ' ')
+    }
+  }
+
 }
 
 # --- Prompt -------------------------------------------------------------------
@@ -181,10 +189,6 @@ if ($global:DotBin) { Set-PSReadLineOption -ExtraPromptLineCount 1 }
 $global:LsdBin = Find-Exe lsd
 $global:LastDir = $PWD.Path
 $global:DotPromptArgs = @('prompt', '--shell', 'pwsh', '--status-only')
-# The first prompt skips `git status` (~70ms in a repo; `--git-timeout-ms 0` shows the
-# branch with a pending `…`); the first idle redraws it in full (see OnIdle below).
-$global:DotGitTimeoutMs = 0
-$global:DotLast = @(0, 0) # exit code, duration of the last command (for redraws)
 $isAdmin = if ($env:OS -eq 'Windows_NT') {
   ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
 } else { [Environment]::UserName -eq 'root' }
@@ -200,13 +204,8 @@ $global:DotInputLine = & {
 
 function prompt {
   $code = if ($?) { 0 } elseif ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }
-  if ($global:DotRedraw) {
-    $code, $ms = $global:DotLast
-  } else {
-    $h = Get-History -Count 1
-    $ms = if ($h) { [int]($h.EndExecutionTime - $h.StartExecutionTime).TotalMilliseconds } else { 0 }
-    $global:DotLast = @($code, $ms)
-  }
+  $h = Get-History -Count 1
+  $ms = if ($h) { [int]($h.EndExecutionTime - $h.StartExecutionTime).TotalMilliseconds } else { 0 }
 
   # Auto-ls after changing directory, whatever did the cd (zoxide, Set-Location, ...).
   if ($PWD.Path -ne $global:LastDir) {
@@ -221,7 +220,7 @@ function prompt {
     $enc = [Console]::OutputEncoding
     try {
       [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-      $status = (& $global:DotBin @global:DotPromptArgs --git-timeout-ms $global:DotGitTimeoutMs --status $code --duration $ms) -join "`n"
+      $status = (& $global:DotBin @global:DotPromptArgs --status $code --duration $ms) -join "`n"
       "$status`n$global:DotInputLine"
     } finally {
       [Console]::OutputEncoding = $enc
@@ -234,13 +233,7 @@ function prompt {
 # --- Deferred: heavy modules load on first idle, after the prompt is shown -----
 # Same as `Register-EngineEvent PowerShell.OnIdle -MaxTriggerCount 1`, without loading Utility.
 $null = $ExecutionContext.Events.SubscribeEvent($null, $null, 'PowerShell.OnIdle', $null, {
-  # Full git status for the first prompt (drawn without it), unless outside a repo.
-  $pending = $global:DotGitTimeoutMs -eq 0
-  $global:DotGitTimeoutMs = 300
-  if ($pending -and $global:DotBin) {
-    $global:DotRedraw = $true
-    try { [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt() } finally { $global:DotRedraw = $false }
-  }
+  . $global:DotDeferredKeys
 
   # zoxide, completions, ... (`lazy = true` in shared.toml) and own helpers.
   if ([IO.File]::Exists("$DotGenDir/init.lazy.ps1")) { . "$DotGenDir/init.lazy.ps1" }
