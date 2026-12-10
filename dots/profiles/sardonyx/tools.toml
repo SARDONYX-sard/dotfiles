@@ -1,80 +1,85 @@
 #:schema ../../schemas/tools.schema.json
 # Merged over dots/core/tools.toml (tables merge, values replace).
 # Everything installed on SARDONYX's machines as of 2026-11-26.
-# `apt` and `scoop_buckets` replace the base lists (arrays are replaced, not merged).
-#
-# Windows: winget, IDs checked with `winget show` (publisher/homepage = upstream,
-# 2026-12-10). "3rd-party build" = upstream ships no Windows binary; the build is
-# the one scoop used too. Machine-scope installers (Git, 7-Zip, ...) ask for UAC.
+# `scoop_buckets` and `apt` replace the base lists (arrays are replaced, not merged).
+
+[install.scoop_buckets]
+via      = "scoop_bucket"
+packages = ["extras", "versions", "jp"]
+
+# 7-Zip: only 7zip-dark (global). scoop extracts with it via
+# `scoop config use_external_7zip true`.
+[install.scoop_global]
+via      = "scoop_global"
+packages = ["git", "7zip-dark"]
+
+# Used by shared.toml (aliases, prompt, fzf, zoxide, ...).
 
 [install.cli]
-via = "winget"
+via = "scoop"
 packages = [
-  "aria2.aria2",
-  "dandavison.delta",
-  "Wilfred.difftastic",
-  "mbuilov.sed", # GNU sed, 3rd-party build
-  "duan.tre",    # tre-command
-  "Meta.Zstandard",
-  "7zip.7zip",
-  "ozone10.7zip.Dark", # 7-Zip dark mode (Dark7zip)
+  "aria2",
+  "delta",
+  "difftastic",
+  # "dog",
+  # "duf",
+  # "dust",
+  # "gping",
+  "sed",
+  "tre-command",
+  # "xh",
+  # "yq",
+  "zstd",
 ]
 
 [install.dev]
-via = "winget"
+via = "scoop"
 packages = [
-  "Git.Git",
-  "nektos.act",
-  "UniversalCtags.Ctags",
-  "direnv.direnv",
-  "GitHub.cli",
-  "StephanDilly.gitui",
-  "hadolint.hadolint",
-  "sharkdp.hyperfine",
-  "koalaman.shellcheck",
-  "mvdan.shfmt",
-  "XAMPPRocky.Tokei",
+  "act",
+  "ctags",
+  "direnv",
+  # "dive",
+  "gh",
+  "git-filter-repo",
+  "gitui",
+  # "gpg4win",
+  "hadolint",
+  "hyperfine",
+  # "lazydocker",
+  "shellcheck",
+  "shfmt",
+  "tokei",
+  # "dockercompletion",
 ]
 
 [install.editors]
-via      = "winget"
-packages = ["Neovim.Neovim", "Neovide.Neovide", "vim.vim"]
+via      = "scoop"
+packages = ["neovim", "neovide", "vim-kaoriya"]
 
 [install.langs]
-via = "winget"
-packages = [
-  "DenoLand.Deno",
-  "GoLang.Go",
-  "StrawberryPerl.StrawberryPerl",
-  "DEVCOM.Lua",      # 3rd-party build (cmake-lua)
-  "zig.zig",
-  "commercialhaskell.stack",
-  "NASM.NASM",
-  "ezwinports.make", # GNU make, 3rd-party build (ezwinports)
-  "Xmake-io.Xmake",
-  "SQLite.SQLite",
-  "activescott.lessmsi",
-  "WiXToolset.WiXToolset", # WiX v3: dark.exe
-]
-
-# Not on winget: kept on scoop until there is another source.
-[install.scoop_buckets]
-via      = "scoop_bucket"
-packages = ["extras", "nerd-fonts"]
-
-[install.scoop_rest]
 via = "scoop"
 packages = [
-  "CodeNewRoman-NF-Mono", # Nerd Font for Windows Terminal and Neovide (`guifont`)
+  "deno",
+  "go",
+  "perl",
+  "lua",
+  # "luarocks",
   "luacheck",
-  "cascadeur",
+  "zig",
+  "stack",
+  # "temurin21-jdk",
+  "nasm",
+  "make",
+  # "scons",
+  "xmake",
+  # "iverilog",
+  # "wasmtime",
+  "sqlite",
+  # "innounp",
+  "lessmsi",
+  "dark",
+  # "scriptcs",
 ]
-
-# git-filter-repo: a Python script, from PyPI.
-[install.uv_tools]
-cmd      = "uv tool install"
-packages = ["git-filter-repo"]
-each     = true
 
 # Not here on purpose (one source each): Node -> vite-plus, OpenSSH -> Windows'
 # own, pkg-config -> Strawberry Perl's, sudo -> Windows' own, gpg -> Git's
@@ -91,14 +96,20 @@ packages = ["3"]
 # packages = ["pandoc", "hugo", "quarto"]
 
 [install.apps]
-via = "winget"
+via = "scoop"
 packages = [
-  "zarunbal.LogExpert",
-  "Qalculate.Qalculate",
-  "SoftwareFreedomConservancy.QEMU", # Stefan Weil's builds, linked from qemu.org
-  "Rainmeter.Rainmeter",
-  "OlegDanilov.RapidEnvironmentEditor",
-  "WiresharkFoundation.Wireshark",
+  "cascadeur",
+  # "cheat-engine",
+  # "ghidra",
+  # "komorebi",
+  "logexpert",
+  "qalculate",
+  "qemu",
+  # "radare2",
+  "rainmeter",
+  "rapidee",
+  # "termshark",
+  "wireshark",
 ]
 
 [install.cargo_cli]
