@@ -23,17 +23,65 @@ Set-PSReadLineOption -AddToHistoryHandler {
 }
 
 if ($IsViMode) {
-  Set-PSReadLineOption -ViModeIndicator Script -ViModeChangeHandler {
-    # Cursor: blinking block (normal) / bar (insert). Mode letter: rewrite the 2nd
-    # column of the input line (`+I$` / `+N$`, drawn by `prompt`) in place, so the
-    # status line is not re-rendered. Skipped for multi-line input.
+  # Cursor: blinking block (normal/visual) / bar (insert). Mode letter: rewrite the
+  # 2nd column of the input line (`+I$` / `+N$` / `+V$`, drawn by `prompt`) in place,
+  # so the status line is not re-rendered. Skipped for multi-line input.
+  $global:ViDrawMode = {
+    param([string]$mode) # I, N or V
     $esc = [char]27
-    $normal = $args[0] -eq 'Command'
     $line = $null; $cursor = 0
     [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
-    $letter = if ($normal) { "$esc[33mN" } else { "$esc[34mI" }
-    $mark = if ($line.Contains("`n")) { '' } else { "${esc}7`r$esc[1C$letter$esc[0m${esc}8" }
-    [Console]::Write($(if ($normal) { "$esc[1 q" } else { "$esc[5 q" }) + $mark)
+    $color = @{ I = 34; N = 33; V = 35 }[$mode]
+    $mark = if ($line.Contains("`n")) { '' } else { "${esc}7`r$esc[1C$esc[${color}m$mode$esc[0m${esc}8" }
+    [Console]::Write($(if ($mode -eq 'I') { "$esc[5 q" } else { "$esc[1 q" }) + $mark)
+  }
+  Set-PSReadLineOption -ViModeIndicator Script -ViModeChangeHandler {
+    & $global:ViDrawMode $(if ($args[0] -eq 'Command') { 'N' } else { 'I' })
+  }
+
+  # Visual mode in the shell itself (like fish), instead of the default `v` that opens
+  # the line in $EDITOR. `v` reads keys in its own loop, so y/d/c keep their chords
+  # (dd, yw, ...) outside it. Motions h l w b e 0 $ extend the selection; then
+  # y = copy, d/x = cut, c = cut + insert (system clipboard); Esc/v/other = cancel.
+  Set-PSReadLineKeyHandler -Key 'v' -ViMode Command -BriefDescription 'viVisual' -ScriptBlock {
+    $rl = [Microsoft.PowerShell.PSConsoleReadLine]
+    $motions = @{
+      h = 'SelectBackwardChar'; l = 'SelectForwardChar'; w = 'SelectNextWord'
+      b = 'SelectBackwardWord'; e = 'SelectForwardWord'; '0' = 'SelectBackwardsLine'; '$' = 'SelectLine'
+    }
+    & $global:ViDrawMode 'V'
+    $self = $rl.GetField('_singleton', 'NonPublic,Static').GetValue($null)
+    # Include the char under the cursor. On the last char SelectForwardChar cannot
+    # move (Vi command mode stops there), so anchor after it and select backward.
+    $line = $null; $cursor = 0
+    $rl::GetBufferState([ref]$line, [ref]$cursor)
+    if ($cursor -lt $line.Length - 1) { $rl::SelectForwardChar() }
+    elseif ($line.Length -gt 0) {
+      $rl.GetField('_current', 'NonPublic,Instance').SetValue($self, $line.Length)
+      $rl::SelectBackwardChar()
+    }
+    while ($true) {
+      $c = [string][Console]::ReadKey($true).KeyChar
+      if (-not $motions.ContainsKey($c)) { break }
+      $fn = $motions[$c]
+      $rl::$fn()
+    }
+
+    $start = 0; $length = 0
+    $rl::GetSelectionState([ref]$start, [ref]$length)
+    if ($c -eq 'y') { $rl::Copy() }
+    elseif ('d', 'x', 'c' -contains $c) { $rl::Cut() }
+
+    # Collapse the selection at its start: PSReadLine has no public API for this, so
+    # move the mark there (private `_mark`) and nudge the cursor to re-render.
+    if ($start -ge 0) { $rl::SetCursorPosition($start) }
+    $line = $null; $cursor = 0
+    $rl::GetBufferState([ref]$line, [ref]$cursor)
+    $rl.GetField('_mark', 'NonPublic,Instance').SetValue($self, $cursor)
+    if ($cursor -lt $line.Length - 1) { $rl::SelectForwardChar(); $rl::SelectBackwardChar() }
+    elseif ($cursor -gt 0) { $rl::SelectBackwardChar(); $rl::SelectForwardChar() }
+
+    if ($c -eq 'c') { $rl::ViInsertMode() } else { & $global:ViDrawMode 'N' }
   }
 
   # jj / jk -> normal mode (second key within 300ms of `j`).
@@ -77,6 +125,46 @@ Set-PSReadLineKeyHandler -Key 'ctrl+V' -BriefDescription 'clipboardToVariable' -
   [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
 }
 
+# --- fzf ----------------------------------------------------------------------
+# Ctrl+R (history) and Ctrl+T (files) call fzf directly: no PSFzf, nothing loaded at
+# startup. Fullscreen (--height=100%): inline fzf at the bottom of the window scrolls
+# the screen and leaves PSReadLine's prompt at the old row.
+$global:FzfRun = {
+  param([string[]]$FzfArgs, [string]$InputText)
+  $enc = [Console]::OutputEncoding; $inEnc = $global:OutputEncoding
+  try {
+    [Console]::OutputEncoding = $global:OutputEncoding = [Text.UTF8Encoding]::new($false)
+    if ($null -eq $InputText) { & fzf --height=100% @FzfArgs } else { $InputText | & fzf --height=100% @FzfArgs }
+  } finally { [Console]::OutputEncoding = $enc; $global:OutputEncoding = $inEnc }
+}
+Set-PSReadLineKeyHandler -Key 'ctrl+r' -BriefDescription 'fzfHistory' -ScriptBlock {
+  $rl = [Microsoft.PowerShell.PSConsoleReadLine]
+  if (-not (Find-Exe fzf)) { $rl::ReverseSearchHistory(); return }
+  $line = $null; $cursor = 0
+  $rl::GetBufferState([ref]$line, [ref]$cursor)
+  # History file: oldest first; a multi-line entry ends its lines with a backtick.
+  $items = [Collections.Generic.List[string]]::new()
+  $entry = ''
+  foreach ($l in [IO.File]::ReadLines((Get-PSReadLineOption).HistorySavePath)) {
+    if ($l.EndsWith('`')) { $entry += $l.Substring(0, $l.Length - 1) + "`n"; continue }
+    $items.Add($entry + $l); $entry = ''
+  }
+  $seen = [Collections.Generic.HashSet[string]]::new()
+  $list = for ($i = $items.Count - 1; $i -ge 0; $i--) { if ($seen.Add($items[$i])) { $items[$i] } }
+  $sel = & $global:FzfRun @('--read0', '--print0', '--scheme=history', '--no-sort', '--query', $line) ($list -join [char]0)
+  if ($sel) { $rl::RevertLine(); $rl::Insert((($sel -join "`n") -split [char]0)[0]) }
+}
+Set-PSReadLineKeyHandler -Key 'ctrl+t' -BriefDescription 'fzfFiles' -ScriptBlock {
+  if (-not (Find-Exe fzf)) { return }
+  # $env:FZF_CTRL_T_COMMAND / _OPTS come from shared.toml, like fzf's own shell bindings.
+  $fzfArgs = @('--multi') + $(if ($env:FZF_CTRL_T_OPTS) { [Management.Automation.PSParser]::Tokenize($env:FZF_CTRL_T_OPTS, [ref]$null) | ForEach-Object { $_.Content } })
+  $text = if ($env:FZF_CTRL_T_COMMAND) { (& ([scriptblock]::Create($env:FZF_CTRL_T_COMMAND))) -join "`n" } else { $null }
+  $sel = & $global:FzfRun $fzfArgs $text
+  if ($sel) {
+    [Microsoft.PowerShell.PSConsoleReadLine]::Insert((@($sel) | ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }) -join ' ')
+  }
+}
+
 # --- Prompt -------------------------------------------------------------------
 # Plain PATH scan: Get-Command on a missing name triggers module auto-load
 # discovery and can take >1s.
@@ -93,6 +181,10 @@ if ($global:DotBin) { Set-PSReadLineOption -ExtraPromptLineCount 1 }
 $global:LsdBin = Find-Exe lsd
 $global:LastDir = $PWD.Path
 $global:DotPromptArgs = @('prompt', '--shell', 'pwsh', '--status-only')
+# The first prompt skips `git status` (~70ms in a repo; `--git-timeout-ms 0` shows the
+# branch with a pending `…`); the first idle redraws it in full (see OnIdle below).
+$global:DotGitTimeoutMs = 0
+$global:DotLast = @(0, 0) # exit code, duration of the last command (for redraws)
 $isAdmin = if ($env:OS -eq 'Windows_NT') {
   ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
 } else { [Environment]::UserName -eq 'root' }
@@ -108,8 +200,13 @@ $global:DotInputLine = & {
 
 function prompt {
   $code = if ($?) { 0 } elseif ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }
-  $h = Get-History -Count 1
-  $ms = if ($h) { [int]($h.EndExecutionTime - $h.StartExecutionTime).TotalMilliseconds } else { 0 }
+  if ($global:DotRedraw) {
+    $code, $ms = $global:DotLast
+  } else {
+    $h = Get-History -Count 1
+    $ms = if ($h) { [int]($h.EndExecutionTime - $h.StartExecutionTime).TotalMilliseconds } else { 0 }
+    $global:DotLast = @($code, $ms)
+  }
 
   # Auto-ls after changing directory, whatever did the cd (zoxide, Set-Location, ...).
   if ($PWD.Path -ne $global:LastDir) {
@@ -124,7 +221,7 @@ function prompt {
     $enc = [Console]::OutputEncoding
     try {
       [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-      $status = (& $global:DotBin @global:DotPromptArgs --status $code --duration $ms) -join "`n"
+      $status = (& $global:DotBin @global:DotPromptArgs --git-timeout-ms $global:DotGitTimeoutMs --status $code --duration $ms) -join "`n"
       "$status`n$global:DotInputLine"
     } finally {
       [Console]::OutputEncoding = $enc
@@ -137,6 +234,14 @@ function prompt {
 # --- Deferred: heavy modules load on first idle, after the prompt is shown -----
 # Same as `Register-EngineEvent PowerShell.OnIdle -MaxTriggerCount 1`, without loading Utility.
 $null = $ExecutionContext.Events.SubscribeEvent($null, $null, 'PowerShell.OnIdle', $null, {
+  # Full git status for the first prompt (drawn without it), unless outside a repo.
+  $pending = $global:DotGitTimeoutMs -eq 0
+  $global:DotGitTimeoutMs = 300
+  if ($pending -and $global:DotBin) {
+    $global:DotRedraw = $true
+    try { [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt() } finally { $global:DotRedraw = $false }
+  }
+
   # zoxide, completions, ... (`lazy = true` in shared.toml) and own helpers.
   if ([IO.File]::Exists("$DotGenDir/init.lazy.ps1")) { . "$DotGenDir/init.lazy.ps1" }
   if ([IO.File]::Exists("$DotPwshDir/functions.ps1")) { . "$DotPwshDir/functions.ps1" }
@@ -145,36 +250,20 @@ $null = $ExecutionContext.Events.SubscribeEvent($null, $null, 'PowerShell.OnIdle
     Import-Module $m -Global -ErrorAction Ignore
   }
 
-  # PSFzf runs `fzf --version` on import. A native process started here (while
-  # PSReadLine is already waiting for a key) swallows the first keystroke, so load
-  # PSFzf on the first Ctrl+T / Ctrl+R / Tab instead and replay that key.
+  # Tab: PSFzf's fzf completion, loaded on the first Tab. PSFzf runs `fzf --version`
+  # on import; a native process started here (while PSReadLine already waits for a
+  # key) swallows the first keystroke, hence on the key instead of at idle.
   if (Find-Exe fzf) {
-    foreach ($k in 'ctrl+t', 'ctrl+r', 'Tab') {
-      Set-PSReadLineKeyHandler -Key $k -BriefDescription 'psfzfLazy' -ScriptBlock {
-        param($key, $arg)
-        if (-not (Get-Module PSFzf)) {
-          Import-Module PSFzf -Global -ErrorAction Ignore
-          if (-not (Get-Module PSFzf)) {
-            Set-PSReadLineKeyHandler -Key Tab -Function TabCompleteNext
-            Set-PSReadLineKeyHandler -Key 'ctrl+r' -Function ReverseSearchHistory
-            if ($key.Key -eq 'Tab') { [Microsoft.PowerShell.PSConsoleReadLine]::TabCompleteNext() }
-            elseif ($key.Key -eq 'R') { [Microsoft.PowerShell.PSConsoleReadLine]::ReverseSearchHistory() }
-            return
-          }
-          # PSFzf defaults to inline `--height=40%`: at the bottom of the window fzf scrolls
-          # the screen, and PSFzf then redraws the prompt at the pre-scroll row (cursor
-          # ends up off). 100% = fzf's fullscreen renderer, which restores the screen.
-          # `_PSFZF_FZF_DEFAULT_OPTS` is read by PSFzf only, so other shells keep inline fzf.
-          $env:_PSFZF_FZF_DEFAULT_OPTS = "$env:FZF_DEFAULT_OPTS --height=100%"
-          Set-PsFzfOption -PSReadlineChordProvider 'ctrl+t' -PSReadlineChordReverseHistory 'ctrl+r'
-          Set-PSReadLineKeyHandler -Key Tab -ScriptBlock { Invoke-FzfTabCompletion }
-        }
-        switch ($key.Key) {
-          'Tab' { Invoke-FzfTabCompletion }
-          'T' { Invoke-FzfPsReadlineHandlerProvider }
-          'R' { Invoke-FzfPsReadlineHandlerHistory }
-        }
+    Set-PSReadLineKeyHandler -Key Tab -BriefDescription 'psfzfLazy' -ScriptBlock {
+      if (-not (Get-Module PSFzf)) { Import-Module PSFzf -Global -ErrorAction Ignore }
+      if (-not (Get-Module PSFzf)) {
+        Set-PSReadLineKeyHandler -Key Tab -Function TabCompleteNext
+        [Microsoft.PowerShell.PSConsoleReadLine]::TabCompleteNext()
+        return
       }
+      $env:_PSFZF_FZF_DEFAULT_OPTS = "$env:FZF_DEFAULT_OPTS --height=100%" # see fzf section
+      Set-PSReadLineKeyHandler -Key Tab -ScriptBlock { Invoke-FzfTabCompletion }
+      Invoke-FzfTabCompletion
     }
   }
 
