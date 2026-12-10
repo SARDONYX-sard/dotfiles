@@ -4,28 +4,30 @@
 # Base = what shell/shared.toml uses; personal tool sets live in profiles
 # (dots/profiles/<name>/tools.toml, merged over this file).
 
-# --- Windows (scoop)
-
-[install.scoop_buckets]
-via      = "scoop_bucket"
-packages = ["extras"] # psfzf, scoop-completion
+# --- Windows (winget)
+# IDs were checked with `winget show`: publisher and homepage are the upstream
+# project's own (2026-12-10). Third-party builds are marked where used.
 
 [install.shell]
-via = "scoop"
+via = "winget"
 packages = [
-  "bat",
-  "fd",
-  "fzf",
-  "lsd",
-  "nu",
-  "procs",
-  "ripgrep",
-  "sd",
-  "zoxide",
-  "psfzf",
-  "scoop-completion",
-  "scoop-search",
+  "sharkdp.bat",
+  "sharkdp.fd",
+  "junegunn.fzf",
+  "lsd-rs.lsd",
+  "Nushell.Nushell",
+  "dalance.procs",
+  "BurntSushi.ripgrep.MSVC",
+  "chmln.sd",
+  "ajeetdsouza.zoxide",
 ]
+
+# PowerShell modules from the PowerShell Gallery (not on winget).
+# PSFzf: fzf Tab completion in pwsh (Ctrl+R / Ctrl+T use fzf directly).
+[install.pwsh_modules]
+cmd      = "pwsh -NoProfile -Command Install-Module -Scope CurrentUser -Force"
+packages = ["PSFzf"]
+os       = ["windows"]
 
 # --- Rust (any OS). Uses cargo-binstall when present.
 
