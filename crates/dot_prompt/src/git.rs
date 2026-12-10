@@ -47,7 +47,9 @@ pub fn status(cwd: &Path, repo: &Repo, timeout: Duration) -> Info {
         state: state(&repo.git_dir),
         ..Default::default()
     };
-    match run_status(cwd, timeout) {
+    // Zero timeout: skip `git status` (no spawn), show the branch from HEAD only.
+    let out = if timeout.is_zero() { None } else { run_status(cwd, timeout) };
+    match out {
         Some(out) => parse(&out, &mut info),
         None => {
             info.timed_out = true;

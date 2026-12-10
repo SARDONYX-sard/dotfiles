@@ -191,6 +191,7 @@ enum Cmd {
         /// Duration of the last command in milliseconds.
         #[arg(long)]
         duration: Option<f64>,
+        /// Max time for `git status`; 0 skips it (branch only, no git spawn).
         #[arg(long, default_value_t = 300)]
         git_timeout_ms: u64,
         /// Print only the status line; the shell draws the input line (vi mode).
