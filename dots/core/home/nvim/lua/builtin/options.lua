@@ -3,7 +3,6 @@
 
 local options = {
   -- Editor behavior
-  ai = true,
   ambiwidth = "single",
   backspace = "indent,eol,start",
   breakat = [[\ \	;:,!?@*-+/]],
@@ -12,8 +11,9 @@ local options = {
   clipboard = "unnamedplus",
   display = "lastline",
   equalalways = false,
-  errorbells = true,
+  errorbells = false,
   history = 10000,
+  modelines = 0, -- security: never run modelines
   hidden = true,
   jumpoptions = "stack,view",
   magic = true,
@@ -24,6 +24,8 @@ local options = {
   shortmess = "aoOTIcF",
   smoothscroll = true,
   startofline = false,
+  swapfile = false,
+  undofile = true, -- keep undo history after closing (stdpath('state')/undo)
   switchbuf = "usetab,uselast",
   whichwrap = "h,l,<,>,[,],~",
 
@@ -31,8 +33,9 @@ local options = {
   background = "dark",
   concealcursor = "niv",
   conceallevel = 0,
-  cursorcolumn = true,
-  cursorline = true,
+  colorcolumn = "120", -- VSCode editor.rulers
+  cursorcolumn = false,
+  cursorline = true, -- focused window only (autocmds.lua)
   foldcolumn = "auto:3",
   foldenable = true,
   foldlevelstart = 99,
@@ -49,7 +52,7 @@ local options = {
   ruler = true,
   scrolloff = 5,
   showbreak = "↳  ",
-  showcmd = false,
+  showcmd = true,
   showmatch = true,
   showmode = false,
   showtabline = 2,
@@ -108,11 +111,15 @@ local options = {
   ttimeout = true,
   ttimeoutlen = 200,
 
+  -- Line endings: new files LF; existing CRLF files are detected and kept.
+  -- (Windows default is "dos,unix", which makes new buffers CRLF.)
+  fileformats = "unix,dos",
+
   -- Miscellaneous
   diffopt = "filler,iwhite,internal,linematch:60,algorithm:patience",
   sessionoptions = "buffers,curdir,folds,help,tabpages,winpos,winsize",
   termguicolors = true,
-  visualbell = true,
+  visualbell = false,
 }
 
 -- Apply options
@@ -120,6 +127,7 @@ for name, value in pairs(options) do
   vim.opt[name] = value
 end
 
--- Netrw
--- https://medium.com/usevim/the-netrw-style-options-3ebe91d42456
-vim.g.netrw_liststyle = 3
+-- Netrw: https://medium.com/usevim/the-netrw-style-options-3ebe91d42456
+for name, value in pairs({ altv = 1, banner = 0, browse_split = 3, liststyle = 3, winsize = 20 }) do
+  vim.g['netrw_' .. name] = value
+end

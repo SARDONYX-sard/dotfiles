@@ -1,26 +1,20 @@
-if vim.fn.exists(vim.g.neovide) == 1 then
-  vim.cmd [[
-    set guifont=Monospace:h11
-    let g:neovide_cursor_vfx_mode="wireframe"
-    let g:neovide_transparency=0.8
-    let g:neovide_cursor_vfx_mode = "railgun"
-    function! FontSizePlus()
-      let l:gf_size_whole = matchstr(&guifont, 'h\@<=\d\+$')
-      let l:gf_size_whole = l:gf_size_whole + 1
-      let l:new_font_size = l:gf_size_whole
-      let &guifont = substitute(&guifont, 'h\d\+$', 'h' . l:new_font_size, '')
-    endfunction
-    function! FontSizeMinus()
-      let l:gf_size_whole = matchstr(&guifont, 'h\@<=\d\+$')
-      let l:gf_size_whole = l:gf_size_whole - 1
-      let l:new_font_size = l:gf_size_whole
-      let &guifont = substitute(&guifont, 'h\d\+$', 'h' . l:new_font_size, '')
-    endfunction
-    function! FontSizeReset()
-      let &guifont = substitute(&guifont, 'h\d\+$', 'h11', '')
-    endfunction
-    nnoremap <C-=> :call FontSizePlus()<CR>
-    nnoremap <C--> :call FontSizeMinus()<CR>
-    nnoremap <C-0> :call FontSizeReset()<CR>
-  ]]
+-- Neovide (GUI): https://neovide.dev/configuration.html
+if not vim.g.neovide then return end
+
+-- Same fonts as VSCode editor.fontFamily; CodeNewRoman comes from tools.toml [install.fonts].
+vim.o.guifont = 'Cascadia Code,CodeNewRoman Nerd Font Mono:h11'
+-- Background opacity: renamed from `neovide_transparency` to `neovide_opacity` in 0.15
+-- (the old name now warns). Old builds may lack `neovide_version`: treat them as old.
+local version = vim.version.parse(vim.g.neovide_version or '', { strict = false })
+local opacity_var = version and vim.version.ge(version, '0.15.0') and 'neovide_opacity' or 'neovide_transparency'
+vim.g[opacity_var] = 0.6
+vim.g.neovide_cursor_vfx_mode = 'railgun'
+-- Cursor keeps its animation; scrolling jumps at once (default 0.3s).
+vim.g.neovide_scroll_animation_length = 0
+
+-- Zoom: <C-=> / <C--> / <C-0> (reset)
+for lhs, step in pairs({ ['<C-=>'] = 1.1, ['<C-->'] = 1 / 1.1, ['<C-0>'] = 0 }) do
+  vim.keymap.set('n', lhs, function()
+    vim.g.neovide_scale_factor = step == 0 and 1 or (vim.g.neovide_scale_factor or 1) * step
+  end, { desc = 'Neovide zoom' })
 end

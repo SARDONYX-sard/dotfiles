@@ -1,17 +1,9 @@
-require("builtin.surround").setup()
+require('builtin.surround').setup()
 
-if vim.g.vscode == nil then
-  require("builtin.better_gx")
-  require("builtin.keymap")
-  require("builtin.open_gui_expr")
+-- Under vscode-neovim, VSCode owns the UI, options and most keys.
+if vim.g.vscode then return end
 
-  require("builtin.neovide")
-  require("builtin.options")
-  require("builtin.wsl")
-
-  local gvimrc = vim.fn.expand("$HOME/dotfiles/dots/core/home/vim/gvimrc.vim")
-
-  if vim.fn.filereadable(gvimrc) == 1 then
-    vim.cmd.source(gvimrc)
-  end
+for _, mod in ipairs({ 'options', 'keymap', 'autocmds', 'statusline', 'neovide' }) do
+  require('builtin.' .. mod)
 end
+vim.cmd.colorscheme('onedark')

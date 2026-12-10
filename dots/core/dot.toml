@@ -20,6 +20,10 @@ dst.unix    = "~/.config/nvim/init.lua"
 src         = "home/nvim/lua"
 dst.windows = "{localappdata}/nvim/lua"
 dst.unix    = "~/.config/nvim/lua"
+[[pkg.nvim.link]]
+src         = "home/nvim/colors"
+dst.windows = "{localappdata}/nvim/colors"
+dst.unix    = "~/.config/nvim/colors"
 # Plugin versions pinned by lazy.nvim; updates are written back into the repo.
 [[pkg.nvim.link]]
 src         = "home/nvim/lazy-lock.json"

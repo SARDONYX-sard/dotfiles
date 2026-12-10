@@ -50,6 +50,22 @@ local spec = {
     end,
   },
   {
+    -- Indent rainbow like the VSCode extension: background per indent level.
+    -- Colors IndentRainbow1-4 come from colors/onedark.lua.
+    'lukas-reineke/indent-blankline.nvim',
+    main = 'ibl',
+    cond = vim.g.vscode == nil,
+    event = 'BufReadPost',
+    opts = function()
+      local hl = { 'IndentRainbow1', 'IndentRainbow2', 'IndentRainbow3', 'IndentRainbow4' }
+      return {
+        indent = { highlight = hl, char = '' },
+        whitespace = { highlight = hl, remove_blankline_trail = false },
+        scope = { enabled = false },
+      }
+    end,
+  },
+  {
     'folke/flash.nvim',
     event = 'VeryLazy',
     config = function()
