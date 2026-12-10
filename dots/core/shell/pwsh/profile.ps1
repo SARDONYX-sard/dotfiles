@@ -204,7 +204,10 @@ $global:DotInputLine = & {
 
 function prompt {
   $code = if ($?) { 0 } elseif ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }
-  $h = Get-History -Count 1
+  # No duration on the first prompt: the only history entry there is the host's own
+  # startup command (e.g. VS Code's `-Command '. shellIntegration.ps1'`), not the user's.
+  $h = if ($global:DotPrompted) { Get-History -Count 1 }
+  $global:DotPrompted = $true
   $ms = if ($h) { [int]($h.EndExecutionTime - $h.StartExecutionTime).TotalMilliseconds } else { 0 }
 
   # Auto-ls after changing directory, whatever did the cd (zoxide, Set-Location, ...).
