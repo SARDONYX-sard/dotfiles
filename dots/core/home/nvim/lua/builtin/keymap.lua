@@ -8,7 +8,9 @@ local function toggle_netrw()
     return vim.bo[buf].filetype == 'netrw'
   end, vim.api.nvim_list_bufs())
   if #netrw == 0 then
-    vim.cmd('silent Lexplore')
+    -- Git root, else the file's directory (plain :Lexplore uses the cwd).
+    local dir = vim.fs.root(0, '.git') or vim.fn.expand('%:p:h')
+    vim.cmd('silent Lexplore ' .. vim.fn.fnameescape(vim.fs.normalize(dir)))
   end
   for _, buf in ipairs(netrw) do
     vim.api.nvim_buf_delete(buf, { force = true })

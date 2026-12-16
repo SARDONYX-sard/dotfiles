@@ -50,6 +50,15 @@ local spec = {
     end,
   },
   {
+    -- Scrollbar: shows the position in the file and can be dragged with the mouse.
+    'dstein64/nvim-scrollview',
+    cond = vim.g.vscode == nil,
+    event = 'VeryLazy',
+    opts = {
+      signs_on_startup = {}, -- bar only; e.g. { 'diagnostics', 'search' } adds marks
+    },
+  },
+  {
     -- Indent rainbow like the VSCode extension: background per indent level.
     -- Colors IndentRainbow1-4 come from colors/onedark.lua.
     'lukas-reineke/indent-blankline.nvim',
