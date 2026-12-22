@@ -30,6 +30,13 @@ os = ["windows"]
 src = "home/keyhac/config.py"
 dst = "~/.keyhac/config.py"
 
+# Replacement for Keyhac. Only run one of them.
+[pkg.keylua]
+os = ["windows"]
+[[pkg.keylua.link]]
+src = "home/keylua/config.lua"
+dst = "~/.keylua/config.lua"
+
 # Contains user/distro names (`wsl.exe -d kali-linux --user sardonyx`), fonts, GUIDs.
 # Stable and Preview share one settings file.
 [pkg.windows_terminal]
