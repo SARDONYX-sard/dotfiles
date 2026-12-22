@@ -2,6 +2,5 @@
 .venv/
 /dist/
 /target/
-keyhac.ini
 nvim/plugin/
 

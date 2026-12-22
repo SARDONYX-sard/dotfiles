@@ -79,7 +79,7 @@ dots/
 │  ├─ shell/shared.toml  env / path / alias / eval -> bash · fish · pwsh(7, 5.1) · nu
 │  ├─ shell/<shell>/     shell-only rc
 │  └─ home/              git · nvim · vim
-├─ profiles/<name>/      same shape as core/ + profile.toml (sardonyx: keyhac, windows_terminal, git identity)
+├─ profiles/<name>/      same shape as core/ + profile.toml (sardonyx: keylua, windows_terminal, git identity)
 └─ schemas/              JSON Schema (`dot schema`)
 bootstrap/           install.ps1 · install.sh
 ```

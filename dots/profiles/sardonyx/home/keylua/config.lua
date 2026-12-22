@@ -1,4 +1,6 @@
--- keylua configuration, migrated from Keyhac (../keyhac/config.py).
+-- keylua configuration. `keylua --types` updates the types beside it.
+
+language("ja")
 
 -- Virtual key codes. The names of the keys are those of a Japanese keyboard.
 local COLON = "(186)"

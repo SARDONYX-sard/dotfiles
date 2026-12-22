@@ -24,18 +24,11 @@ src = "home/git/config.local"
 dst = "~/.gitconfig.local"
 
 # Key remapping (US -> JIS etc.).
-[pkg.keyhac]
-os = ["windows"]
-[[pkg.keyhac.link]]
-src = "home/keyhac/config.py"
-dst = "~/.keyhac/config.py"
-
-# Replacement for Keyhac. Only run one of them.
 [pkg.keylua]
 os = ["windows"]
 [[pkg.keylua.link]]
-src = "home/keylua/config.lua"
-dst = "~/.keylua/config.lua"
+src = "home/keylua"
+dst = "~/.keylua"
 
 # Contains user/distro names (`wsl.exe -d kali-linux --user sardonyx`), fonts, GUIDs.
 # Stable and Preview share one settings file.
