@@ -39,6 +39,10 @@
   "Lua.codeLens.enable": true,
   "Lua.hint.enable": true,
   "Lua.hint.setType": true,
+  // Read the types of keylua through the link, so that they apply on both paths.
+  // The folder behind it is ignored, or everything would be defined twice.
+  "Lua.workspace.ignoreDir": [".vscode", "dots/profiles/sardonyx/home/keylua"],
+  "Lua.workspace.library": ["~/.keylua"],
   "python.envFile": "${workspaceFolder}/.env",
   "toml.formatter.alignEntries": true
 }
