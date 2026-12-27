@@ -113,6 +113,11 @@
   # NOTE: `git stash -u` returns 0 even if there is nothing to save. So compare `refs/stash` to know whether stashed.
   sync = "!f() { prev=$(git rev-parse --abbrev-ref HEAD); before=$(git rev-parse -q --verify refs/stash); git stash push --include-untracked -m git-sync >/dev/null; after=$(git rev-parse -q --verify refs/stash); git switch main && git fetch -p && git pull && git push origin --tags && git tidy; if git rev-parse -q --verify \"refs/heads/$prev\" >/dev/null; then git switch \"$prev\"; else echo \"[sync] '$prev' was deleted. Stay on $(git branch --show-current).\"; fi; if [ -n \"$after\" ] && [ \"$after\" != \"$before\" ]; then git stash pop --index || git stash pop || echo '[sync] Failed to pop. The changes remain in stash@{0}.'; fi; }; f"
 
+  # --- submodule
+  # Put every submodule back to the commit that this repo records.
+  # NOTE: Uncommitted changes and untracked files in them are lost.(Ignored files stay)
+  subwipe = "!git submodule foreach --recursive 'git reset --hard && git clean -fd' && git submodule update --init --recursive"
+
   # --- rebase / merge / cherry-pick / revert in progress
   rb = rebase
   # Print the operation in progress (rebase, cherry-pick, revert or merge).
