@@ -29,7 +29,7 @@ fn palette() -> String {
         for c in 0..=255u16 {
             let _ = write!(s, "\x1b[{kind};5;{c}m  {c:>3}  \x1b[0m");
             // Rows of 6 aligned to the 6x6x6 color cube (starts at 16).
-            if (c + 1) % 6 == 4 {
+            if c % 6 == 3 {
                 s.push('\n');
             }
         }

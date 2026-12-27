@@ -173,7 +173,7 @@ impl Layers {
     /// Layers for `rel`, relative to each layer root (e.g. `"dot.toml"`,
     /// `"shell/shared.toml"`): `core/<rel>`, then `profiles/<name>/<rel>` per profile.
     pub fn files(&self, rel: &str) -> Vec<Layer> {
-        let mut v = Vec::with_capacity(1 + self.chain.len());
+        let mut v = Vec::with_capacity(self.chain.len().saturating_add(1));
         v.push(Layer {
             path: core_dir(&self.dots).join(rel),
             dir: "core".to_string(),

@@ -197,8 +197,10 @@ fn walk(dir: &Path, depth: usize, f: &mut dyn FnMut(&Path)) {
         let Ok(ft) = e.file_type() else { continue };
         if ft.is_symlink() {
             f(&path);
-        } else if ft.is_dir() && depth > 1 {
-            walk(&path, depth - 1, f);
+        } else if ft.is_dir()
+            && let Some(below @ 1..) = depth.checked_sub(1)
+        {
+            walk(&path, below, f);
         }
     }
 }

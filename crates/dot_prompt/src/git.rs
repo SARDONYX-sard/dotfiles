@@ -181,15 +181,15 @@ fn parse(out: &str, info: &mut Info) {
         } else if let Some(rest) = line.strip_prefix("1 ").or_else(|| line.strip_prefix("2 ")) {
             let xy = rest.as_bytes();
             if xy.first().is_some_and(|&c| c != b'.') {
-                info.staged += 1;
+                info.staged = info.staged.saturating_add(1);
             }
             if xy.get(1).is_some_and(|&c| c != b'.') {
-                info.modified += 1;
+                info.modified = info.modified.saturating_add(1);
             }
         } else if line.starts_with("u ") {
-            info.conflicted += 1;
+            info.conflicted = info.conflicted.saturating_add(1);
         } else if line.starts_with("? ") {
-            info.untracked += 1;
+            info.untracked = info.untracked.saturating_add(1);
         }
     }
     if info.branch == "(detached)" {

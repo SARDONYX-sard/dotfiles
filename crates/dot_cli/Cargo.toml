@@ -24,3 +24,6 @@ which.workspace        = true
 [[bin]]
 name = "dot"
 path = "src/main.rs"
+
+[lints]
+workspace = true

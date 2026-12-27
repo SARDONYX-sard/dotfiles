@@ -32,7 +32,8 @@ impl Tab {
     /// Next (`delta = 1`) / previous (`-1`) tab, wrapping.
     fn cycle(self, delta: isize) -> Tab {
         let n = Self::ALL.len() as isize;
-        Self::ALL[(self.index() as isize + delta).rem_euclid(n) as usize]
+        let index = (self.index() as isize).saturating_add(delta);
+        Self::ALL[index.rem_euclid(n) as usize]
     }
 }
 

@@ -33,6 +33,19 @@ toml       = "1.2.3"
 toml_edit  = "0.25.21"
 which      = "8.0.6"
 
+# Each crate takes these with `[lints] workspace = true`.
+[workspace.lints.clippy]
+# An overflow panics in a debug build, and wraps silently in a release build.
+arithmetic_side_effects = "deny"
+
+[profile.dev]
+# Backtraces still have the file and the line. For the values of variables in a debugger, set it to `true`.
+debug = "line-tables-only"
+
+# The dependencies: nobody steps through them.
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 lto           = true
 codegen-units = 1

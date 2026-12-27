@@ -126,7 +126,8 @@ impl ProfilesTab {
             KeyCode::Char('h') | KeyCode::Left => self.focus = Pane::List,
             KeyCode::Char('l') | KeyCode::Right => self.focus = Pane::Values,
             KeyCode::Char('t') => {
-                self.file = (self.file + 1) % FILES.len();
+                let next = self.file.saturating_add(1);
+                self.file = if next < FILES.len() { next } else { 0 };
                 self.reload_values(repo)?;
             }
             KeyCode::Enter => {

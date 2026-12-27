@@ -250,11 +250,14 @@ fn unix_now() -> u64 {
 
 /// `<backup_dir>/<time>[-n]`, not yet existing.
 fn unique_dir(backup_dir: &Path, time: u64) -> PathBuf {
-    let mut dir = backup_dir.join(time.to_string());
-    let mut n = 1;
-    while dir.exists() {
-        dir = backup_dir.join(format!("{time}-{n}"));
-        n += 1;
+    let first = backup_dir.join(time.to_string());
+    let mut others = (1_u64..).map(|n| backup_dir.join(format!("{time}-{n}")));
+
+    let mut dir = first;
+    while dir.exists()
+        && let Some(next) = others.next()
+    {
+        dir = next;
     }
     dir
 }

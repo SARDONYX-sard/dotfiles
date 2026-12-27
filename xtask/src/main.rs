@@ -13,12 +13,7 @@ use anyhow::{Context as _, Result, bail, ensure};
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |f: &str| args.iter().any(|a| a == f);
-    let value = |f: &str| {
-        args.iter()
-            .position(|a| a == f)
-            .and_then(|i| args.get(i + 1))
-            .cloned()
-    };
+    let value = |f: &str| args.iter().skip_while(|a| *a != f).nth(1).cloned();
 
     match args.first().map(String::as_str) {
         Some("dist") => dist(value("--target").as_deref()),

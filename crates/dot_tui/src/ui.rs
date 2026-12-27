@@ -75,7 +75,7 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn draw_hover(f: &mut Frame, hover: &Hover) {
-    let width = (f.area().width * 4 / 5).max(20);
+    let width = (f.area().width.saturating_mul(4) / 5).max(20);
     // Wrapped line count, roughly: long paths take several rows.
     let inner = width.saturating_sub(2).max(1) as usize;
     let rows: usize = hover
@@ -83,7 +83,8 @@ fn draw_hover(f: &mut Frame, hover: &Hover) {
         .iter()
         .map(|l| l.chars().count().div_ceil(inner).max(1))
         .sum();
-    let area = centered(f.area(), width, (rows as u16 + 4).min(f.area().height));
+    let height = u16::try_from(rows).unwrap_or(u16::MAX).saturating_add(4);
+    let area = centered(f.area(), width, height.min(f.area().height));
     let text: Vec<Line> = hover
         .lines
         .iter()

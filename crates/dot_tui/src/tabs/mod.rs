@@ -27,21 +27,17 @@ trait Selection {
 
     /// Move by `delta` rows, clamped to the `len` rows.
     fn step(&mut self, len: usize, delta: isize) {
-        if len == 0 {
+        let Some(last) = len.checked_sub(1) else {
             return;
-        }
-        let cur = self.selected().unwrap_or(0) as isize;
-        self.select(Some((cur + delta).clamp(0, len as isize - 1) as usize));
+        };
+        let cur = self.selected().unwrap_or(0);
+        self.select(Some(cur.saturating_add_signed(delta).min(last)));
     }
 
     /// Keep the selection valid after the rows changed (first row if none).
     fn clamp(&mut self, len: usize) {
-        let index = match (self.selected(), len) {
-            (_, 0) => None,
-            (None, _) => Some(0),
-            (Some(i), n) => Some(i.min(n - 1)),
-        };
-        self.select(index);
+        let last = len.checked_sub(1);
+        self.select(last.map(|last| self.selected().unwrap_or(0).min(last)));
     }
 }
 
