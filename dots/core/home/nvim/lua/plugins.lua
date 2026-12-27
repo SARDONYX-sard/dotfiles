@@ -50,13 +50,23 @@ local spec = {
     end,
   },
   {
-    -- Scrollbar: shows the position in the file and can be dragged with the mouse.
-    'dstein64/nvim-scrollview',
+    -- Minimap that can be dragged with the mouse, as in VSCode (lua/minimap.lua).
+    'Isrothy/neominimap.nvim',
     cond = vim.g.vscode == nil,
-    event = 'VeryLazy',
-    opts = {
-      signs_on_startup = {}, -- bar only; e.g. { 'diagnostics', 'search' } adds marks
-    },
+    lazy = false, -- loads itself when it is needed
+    init = function()
+      local width = 16 -- of 8 columns each: up to `colorcolumn`
+      vim.g.neominimap = {
+        x_multiplier = 4,
+        y_multiplier = 1,                   -- lua/minimap.lua counts on it
+        current_line_position = 'percent',  -- 'center' would set 'scrolloff', which scrolls it back
+        click = { enabled = true },         -- the mouse sees it
+        float = { minimap_width = width, window_border = 'none' },
+      }
+      -- It covers the end of long lines: keep the cursor out of there.
+      vim.o.sidescrolloff = width + 2
+    end,
+    config = function() require('minimap').setup() end,
   },
   {
     -- Indent rainbow like the VSCode extension: background per indent level.

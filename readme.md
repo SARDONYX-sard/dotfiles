@@ -183,6 +183,7 @@ git config --file ~/.gitconfig.local user.email "<email>"
 ```sh
 cargo test --workspace && cargo clippy --workspace --all-targets
 nvim --headless -u NONE -l dots/core/home/nvim/tests/surround_test.lua
+nvim --headless -u NONE -l dots/core/home/nvim/tests/minimap_test.lua
 dot schema   # after changing config types
 cargo install-dot   # = cargo install --locked --path crates/dot_cli -> ~/.cargo/bin/dot
 ```

@@ -49,10 +49,10 @@ jobs:
         run: |
           sudo apt-get install -y fish
           for f in dots/core/shell/fish/config.fish dots/core/shell/fish/functions/*.fish; do fish --no-execute "$f"; done
-      - name: nvim surround tests
+      - name: nvim tests
         run: |
           curl -fsSL https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz | tar xz -C /tmp
-          /tmp/nvim-linux-x86_64/bin/nvim --headless -u NONE -l dots/core/home/nvim/tests/surround_test.lua
+          for t in dots/core/home/nvim/tests/*_test.lua; do /tmp/nvim-linux-x86_64/bin/nvim --headless -u NONE -l "$t"; done
 
   powershell:
     runs-on: windows-latest
