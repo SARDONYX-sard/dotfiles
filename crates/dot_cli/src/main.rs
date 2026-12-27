@@ -225,6 +225,24 @@ enum Cmd {
         #[arg(long)]
         persist: bool,
     },
+    /// Folder views of Windows Explorer: backs up and clears all, then sets those of `[explorer]` in dot.toml.
+    Explorer {
+        /// Set the views without clearing the others (Explorer is not stopped).
+        #[arg(long, group = "explorer_action")]
+        keep: bool,
+        /// Print the saved views.
+        #[arg(long, group = "explorer_action")]
+        show: bool,
+        /// Only write the saved views to `~/.local/state/dot/explorer/`.
+        #[arg(long, group = "explorer_action")]
+        backup: bool,
+        /// Put the views of a backup back.
+        #[arg(long, value_name = "FILE", group = "explorer_action")]
+        restore: Option<PathBuf>,
+        /// Stop Explorer without asking.
+        #[arg(long, short)]
+        yes: bool,
+    },
     /// Show a file, directory or command's binary in the OS file manager (selected).
     Reveal {
         /// Path or command name (default: current directory).
@@ -321,13 +339,7 @@ fn main() -> Result<()> {
                     persist: *persist,
                 }
             } else {
-                let root = match &cli.root {
-                    Some(r) => r.clone(),
-                    None => find_root(&std::env::current_dir()?)?,
-                };
-                let dots = root.join("dots");
-                let layers = Layers::new(&dots, active_profile(cli.profile.as_deref()).as_deref())?;
-                let cfg = Manifest::load(&layers)?.keyrate.context(
+                let cfg = load_manifest(&cli)?.keyrate.context(
                     "no [keyrate] in dot.toml (core or profile); pass <delay_ms> <repeat_ms>",
                 )?;
                 Request::Set {
@@ -337,6 +349,31 @@ fn main() -> Result<()> {
                 }
             };
             return cmd::keyrate::run(req);
+        }
+        Cmd::Explorer {
+            keep,
+            show,
+            backup,
+            restore,
+            yes,
+        } => {
+            use cmd::explorer::Request;
+            let config = || {
+                load_manifest(&cli)?
+                    .explorer
+                    .context("no [explorer] in dot.toml (core or profile)")
+            };
+            let (file, yes) = (restore.clone(), *yes);
+            return cmd::explorer::run(match file {
+                Some(file) => Request::Restore { file, yes },
+                None if *show => Request::Show,
+                None if *backup => Request::Backup,
+                None if *keep => Request::Keep { config: config()? },
+                None => Request::Reset {
+                    config: config()?,
+                    yes,
+                },
+            });
         }
         _ => {}
     }
@@ -576,9 +613,20 @@ fn main() -> Result<()> {
         | Cmd::Reveal { .. }
         | Cmd::Tolf { .. }
         | Cmd::DotSelf { .. }
-        | Cmd::Keyrate { .. } => unreachable!(),
+        | Cmd::Keyrate { .. }
+        | Cmd::Explorer { .. } => unreachable!(),
     }
     Ok(())
+}
+
+/// `dot.toml` of the repo and the active profile, for commands that mostly need neither.
+fn load_manifest(cli: &Cli) -> Result<Manifest> {
+    let root = match &cli.root {
+        Some(root) => root.clone(),
+        None => find_root(&std::env::current_dir()?)?,
+    };
+    let active = active_profile(cli.profile.as_deref());
+    Manifest::load(&Layers::new(&root.join("dots"), active.as_deref())?)
 }
 
 /// `--profile` / `$DOT_PROFILE`, else the profile saved by `dot profile use`.

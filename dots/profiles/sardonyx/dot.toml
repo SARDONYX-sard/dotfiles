@@ -7,6 +7,20 @@ delay_ms  = 220
 repeat_ms = 7
 persist   = true
 
+# `dot explorer` (Windows): views that Explorer forgets once it has saved 5000 folders.
+[explorer]
+limit = 20000
+
+[explorer.views]
+# Grouped by name, the drives are apart from the other items: no wrong clicks.
+"{pc}"           = { view = "tiles", group_by = "name" }
+"~"              = "list"
+"{documents}"    = "list"
+"{music}"        = "list"
+"D:/"            = "tiles"
+"D:/Programming" = "list"
+"E:/"            = "tiles"
+
 # NOTE: {appdata} is ~/AppData/Roaming
 [pkg.gnupg]
 os = ["windows"]

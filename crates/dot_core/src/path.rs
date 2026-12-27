@@ -3,6 +3,7 @@
 //! Supported tokens:
 //! - leading `~`        : home directory
 //! - `{documents}`      : Known Folder "Documents" (may be relocated, e.g. `D:\ドキュメント`)
+//! - `{music}`          : Known Folder "Music"
 //! - `{appdata}`        : Roaming AppData (Windows) / `~/.config` (unix)
 //! - `{localappdata}`   : Local AppData (Windows) / `~/.local/share` (unix)
 
@@ -20,6 +21,7 @@ pub fn expand(template: &str) -> Result<PathBuf> {
 
     for (token, dir) in [
         ("{documents}", dirs::document_dir()),
+        ("{music}", dirs::audio_dir()),
         ("{appdata}", dirs::config_dir()),
         ("{localappdata}", dirs::data_local_dir()),
     ] {

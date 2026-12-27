@@ -65,7 +65,7 @@ cargo install --locked --git https://github.com/SARDONYX-sard/dotfiles dot_cli  
 ```
 
 Or a prebuilt binary from [Releases](https://github.com/SARDONYX-sard/dotfiles/releases).
-No repo needed for `link` `which` `tolf` `colors` `reveal` `keyrate` `self`; the rest use `--root` / `$DOT_ROOT`.
+No repo needed for `link` `which` `tolf` `colors` `reveal` `keyrate` `self` `explorer --show`; the rest use `--root` / `$DOT_ROOT`.
 
 ## Layout
 
@@ -104,6 +104,7 @@ Generated -> `~/.local/state/dot/` (shell scripts, deploy history, backups). Nev
 | `tolf [-e rs,toml]`                                               | CRLF -> LF (parallel, `.gitignore`-aware, skip binary)                                   |
 | `colors [--256]`                                                  | ANSI color table (`color`)                                                               |
 | `keyrate [delay repeat] [--off\|--show]`                          | Windows key repeat beyond UI limit                                                       |
+| `explorer [--keep\|--show\|--backup\|--restore <f>]`              | Windows Explorer: backup, clear, set folder views of `[explorer]`                        |
 | `schema`                                                          | regenerate `dots/schemas/`                                                               |
 | `profile list \| show`                                            | profiles (`*` = active) / active chain                                                   |
 | `profile use <name> \| --clear`                                   | activate on this machine                                                                 |

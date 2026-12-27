@@ -3,6 +3,17 @@
   "title": "Manifest",
   "type": "object",
   "properties": {
+    "explorer": {
+      "description": "Folder views for `dot explorer` (Windows).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Explorer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "keyrate": {
       "description": "Defaults for `dot keyrate` (Windows).",
       "anyOf": [
@@ -52,6 +63,84 @@
         }
       ]
     },
+    "Explorer": {
+      "description": "How folders look in Windows Explorer.",
+      "type": "object",
+      "properties": {
+        "guess_types": {
+          "description": "Explorer guesses the type of a folder from its files (pictures, music, ..), and\nhas one view per type: the view changes with the guess. `false`: all folders get\nthe general type. Only applied by a full `dot explorer`.",
+          "type": "boolean",
+          "default": true
+        },
+        "limit": {
+          "description": "How many folders Explorer remembers the view of (Windows: 5000). Once full, a new\nfolder takes the place of another one.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "views": {
+          "description": "Folder -> view, e.g. `\"D:/\" = \"tiles\"`, or `{ view = \"tiles\", group_by = \"name\" }`.\nTokens: `~`, `{documents}`, `{music}`, `{appdata}`, `{localappdata}`; `{pc}` is\n\"This PC\".",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FolderLook"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "FolderLook": {
+      "description": "The view of a folder, and how its items are grouped.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FolderView"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "group_by": {
+              "$ref": "#/$defs/GroupBy"
+            },
+            "view": {
+              "$ref": "#/$defs/FolderView"
+            }
+          },
+          "required": [
+            "view",
+            "group_by"
+          ]
+        }
+      ]
+    },
+    "FolderView": {
+      "description": "A view in the \"View\" menu of Explorer.",
+      "type": "string",
+      "enum": [
+        "large_icons",
+        "list",
+        "details",
+        "tiles"
+      ]
+    },
+    "GroupBy": {
+      "description": "\"Group by\" in the menu of Explorer.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "name",
+            "none"
+          ]
+        },
+        {
+          "description": "\"This PC\" has this by default.",
+          "type": "string",
+          "const": "type"
+        }
+      ]
+    },
     "KeyRate": {
       "description": "Key repeat beyond the Windows settings UI limits (FilterKeys).",
       "type": "object",
@@ -84,7 +173,7 @@
       "type": "object",
       "properties": {
         "dst": {
-          "description": "Destination. Tokens: `~`, `{documents}`, `{appdata}`, `{localappdata}`.",
+          "description": "Destination. Tokens: `~`, `{documents}`, `{music}`, `{appdata}`, `{localappdata}`.",
           "$ref": "#/$defs/Dst"
         },
         "src": {

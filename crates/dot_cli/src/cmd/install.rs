@@ -206,7 +206,7 @@ impl Manager {
 }
 
 /// `[y/N]` on the terminal; `false` without one.
-fn confirm(question: &str) -> Result<bool> {
+pub(super) fn confirm(question: &str) -> Result<bool> {
     if !std::io::stdin().is_terminal() {
         return Ok(false);
     }
