@@ -428,25 +428,25 @@ mod tests {
     fn install_single_and_marked_packages() {
         let mut app = app();
         app.on_key(KeyCode::Char('3'));
-        // cargo_cli: a group for every OS (scoop groups are hidden off Windows).
-        let group = row(&app.commands, &["install", "--only", "cargo_cli"]).unwrap();
+        // cargo_bootstrap: of the core, not of a profile, and for every OS (scoop groups are hidden off Windows).
+        let group = row(&app.commands, &["install", "--only", "cargo_bootstrap"]).unwrap();
         app.commands.state.select(Some(group));
 
         // `l` lists the packages; Enter on one installs only that package.
         app.on_key(KeyCode::Char('l'));
-        let eza = [
+        let binstall = [
             "install",
             "--only",
-            "cargo_cli",
+            "cargo_bootstrap",
             "--package",
-            "cargo_cli:eza",
+            "cargo_bootstrap:cargo-binstall",
         ];
-        assert_eq!(row(&app.commands, &eza), Some(group + 1));
+        assert_eq!(row(&app.commands, &binstall), Some(group + 1));
         keys(
             &mut app,
             &[KeyCode::Char('j'), KeyCode::Enter, KeyCode::Char('y')],
         );
-        assert_eq!(app.exec.take().unwrap(), eza);
+        assert_eq!(app.exec.take().unwrap(), binstall);
 
         // Space marks (and moves down); `i` installs the marked ones.
         keys(&mut app, &[KeyCode::Char(' '), KeyCode::Char(' ')]);
@@ -457,9 +457,9 @@ mod tests {
             [
                 "install",
                 "--only",
-                "cargo_cli",
+                "cargo_bootstrap",
                 "--package",
-                "cargo_cli:eza,cargo_cli:choose"
+                "cargo_bootstrap:cargo-binstall,cargo_bootstrap:cargo-update"
             ]
         );
         assert!(app.commands.marked.is_empty(), "cleared after running");

@@ -1,6 +1,6 @@
 #:schema ../../schemas/tools.schema.json
 # Merged over dots/core/tools.toml (tables merge, values replace).
-# Everything installed on SARDONYX's machines as of 2026-11-26.
+# Everything installed on SARDONYX's machines as of 2026-12-28.
 # `scoop_buckets` and `apt` replace the base lists (arrays are replaced, not merged).
 
 [install.scoop_buckets]
@@ -21,14 +21,8 @@ packages = [
   "aria2",
   "delta",
   "difftastic",
-  # "dog",
-  # "duf",
-  # "dust",
-  # "gping",
   "sed",
   "tre-command",
-  # "xh",
-  # "yq",
   "zstd",
 ]
 
@@ -37,48 +31,32 @@ via = "scoop"
 packages = [
   "act",
   "ctags",
-  "direnv",
-  # "dive",
   "gh",
   "git-filter-repo",
-  "gitui",
-  # "gpg4win",
   "hadolint",
   "hyperfine",
-  # "lazydocker",
   "shellcheck",
   "shfmt",
   "tokei",
-  # "dockercompletion",
 ]
 
 [install.editors]
 via      = "scoop"
-packages = ["neovim", "neovide", "vim-kaoriya"]
+packages = ["neovim", "neovide", "vim"]
 
 [install.langs]
 via = "scoop"
 packages = [
   "deno",
-  "go",
   "perl",
   "lua",
-  # "luarocks",
   "luacheck",
   "zig",
-  "stack",
-  # "temurin21-jdk",
   "nasm",
   "make",
-  # "scons",
   "xmake",
-  # "iverilog",
-  # "wasmtime",
-  "sqlite",
-  # "innounp",
   "lessmsi",
   "dark",
-  # "scriptcs",
 ]
 
 # Not here on purpose (one source each): Node -> vite-plus, OpenSSH -> Windows'
@@ -86,99 +64,22 @@ packages = [
 # (git runs its own usr/bin/gpg anyway; ~/.gnupg links to %APPDATA%/gnupg).
 
 # Python: uv only (standalone uv in ~/.local/bin), newest 3.x as `python` there.
-# CLIs: `uv tool install <name>` when needed. No scoop/winget Python, no pipx.
+# CLIs: `uv tool install <name>` when needed. No scoop/winget/apt Python, no pipx.
 [install.uv_python]
 cmd      = "uv python install --default"
 packages = ["3"]
 
-# [install.docs]
-# via      = "scoop"
-# packages = ["pandoc", "hugo", "quarto"]
-
 [install.apps]
-via = "scoop"
-packages = [
-  "cascadeur",
-  # "cheat-engine",
-  # "ghidra",
-  # "komorebi",
-  "logexpert",
-  "qalculate",
-  "qemu",
-  # "radare2",
-  "rainmeter",
-  "rapidee",
-  # "termshark",
-  "wireshark",
-]
-
-[install.cargo_cli]
-via = "cargo"
-packages = [
-  "eza",
-  "choose",
-  # "code-minimap",
-  "cpc",
-  "diskonaut",
-  "git-cliff",
-  "mdbook",
-  "ripgrep_all",
-  "typos-cli",
-  "flamegraph",
-  "tree-sitter-cli",
-]
+via      = "scoop"
+packages = ["logexpert", "qalculate", "rainmeter", "wireshark"]
 
 [install.cargo_dev]
-via = "cargo"
-packages = [
-  # "bingrep",
-  # "bloaty-metafile",
-  # "blondie",
-  # "bootimage",
-  # "cargo-about",
-  "cargo-asm",
-  # "cargo-benchcmp",
-  "cargo-binutils",
-  # "cargo-bloat",
-  "cargo-bundle-licenses",
-  "cargo-deny",
-  # "cargo-edit",
-  "cargo-expand",
-  "cargo-generate",
-  "cargo-insta",
-  "cargo-license",
-  # "cargo-lichking",
-  "cargo-make",
-  # "cargo-modules",
-  "cargo-nextest",
-  # "cargo-plonk",
-  # "cargo-rdme",
-  # "cargo-release",
-  "cargo-smart-release",
-  # "cargo-udeps",
-  # "cargo-vcpkg",
-  # "cargo-vet",
-  "cargo-wix",
-  # "cargo-wizard",
-  "cargo-workspaces",
-  # "cargo-zigbuild",
-  "cbindgen",
-  # "cross",
-  "create-tauri-app",
-  # "maram",
-  "parol",
-  "parol-ls",
-  "rustfilt",
-  "trunk",
-  # "twiggy",
-  # "vcpkg_cli",
-  # "wasm-pack",
-  "xargo",
-]
+via      = "cargo"
+packages = ["cargo-bundle-licenses", "cargo-license", "cargo-nextest", "parol-ls"]
 
 [install.apt]
 via      = "apt"
-packages = ["fd-find", "fzf", "zoxide", "neovim", "vim", "fish", "shellcheck", "git", "make", "gcc", "python3"]
+packages = ["fd-find", "fzf", "zoxide", "neovim", "fish", "shellcheck", "git", "make", "gcc"]
 
 # [upgrade] / [clean]: run in file order by `dot upgrade` / `dot clean`. Entry forms:
 #   name = "command"  |  name = ["cmd1", "cmd2"]
