@@ -138,7 +138,7 @@
         "guid": "{9ed6ee37-dd95-5886-aa5d-523b60dadbc8}",
         "hidden": false,
         "name": "kali-linux",
-        "source": "Windows.Terminal.Wsl"
+        "source": "Microsoft.WSL"
       },
       {
         "guid": "{16208362-94fc-5b1f-a491-5b2624d5ab56}",
