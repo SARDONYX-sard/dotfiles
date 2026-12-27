@@ -1,0 +1,13 @@
+#:schema https://raw.githubusercontent.com/crate-ci/typos/master/config.schema.json
+# Spell check: https://github.com/crate-ci/typos (VS Code: `tekumara.typos-vscode`)
+#
+# Only known misspellings are reported, so names of tools and plugins need no entry here.
+
+# `word = "word"`: correct as it is, in any case.
+[default.extend-words]
+enew  = "enew"  # `:enew` of Vim
+froms = "froms" # plural of `from`
+mak   = "mak"   # a file extension of makefiles
+ot    = "ot"    # part of `shortmess` of Vim
+tre   = "tre"   # `tre-command`
+viw   = "viw"   # select a word in Vim
