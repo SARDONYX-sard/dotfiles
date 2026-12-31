@@ -1,7 +1,7 @@
 -- Run: nvim --headless -u NONE -l dots/core/home/nvim/tests/minimap_test.lua
 local root = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h')
 vim.opt.rtp:prepend(root)
-local minimap = require('minimap')
+local minimap = require('builtin.minimap')
 
 local failed = 0
 local function case(name, got, expected)
